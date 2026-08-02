@@ -5,13 +5,50 @@ from typing import Self, Any
 from collections.abc import Callable
 import threading
 
+
+class Inhibitable:
+    def __init__(self):
+        self.inhibition: dict[int, int] = {}
+            # {thread ID: inhibition level}
+
+    def inhibit(self):
+        ident = threading.current_thread().ident
+        assert ident is not None
+
+        self.inhibition.setdefault(ident, 0)
+        self.inhibition[ident] += 1
+
+    def permit(self):
+        ident = threading.current_thread().ident
+        assert ident is not None
+
+        self.inhibition[ident] -= 1
+        if self.inhibition[ident] == 0:
+            del self.inhibition[ident]
+
+    def is_inhibited(self):
+        ident = threading.current_thread().ident
+        assert ident is not None
+
+        if ident in self.inhibition.keys():
+            return True
+        return False
+
+    def __enter__(self):
+        self.inhibit()
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.permit()
+
 #
 # Operator and Priop definition ...
 #
 
-class Operator:
+class Operator(Inhibitable):
     def __init__(self, name: str,
                  superordinate: Self | None = None):
+        Inhibitable.__init__(self)
+
         self.name: str = name
         if superordinate is None:
             self.description: str = name
@@ -49,17 +86,24 @@ class Operator:
     # Use of the protocol components ...
 
     def __call__(self, *args, **kwargs):
+        if self.is_inhibited():
+            raise RuntimeError(
+                f"'{self.description}' is inhibited")
+
         if not self.accepts(*args, **kwargs):
             raise TypeError(
-                f"Unsupported operands for '{self.name}'")
+                f"Unsupported operands for '{self.description}'")
 
         result = self.calculate(*args, **kwargs)
         if result is NotImplemented:
             raise TypeError(
-                f"Unsupported operands for '{self.name}'")
+                f"Unsupported operands for '{self.description}'")
         return result
 
     def implement(self, *args, **kwargs):
+        if self.is_inhibited():
+            return NotImplemented
+
         if not self.accepts(*args, **kwargs):
             return NotImplemented
         return self.calculate(*args, **kwargs)
