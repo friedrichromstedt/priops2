@@ -185,7 +185,9 @@ class ReverseBinaryPriopCombinator:
 #         return PriopOperandCombinator(priop=self.priop)
 
 
-type NativeOperator = NativeUnaryOperator
+type NativeOperator = \
+    NativeUnaryOperator | \
+    NativeBinaryOperator | NativeReverseBinaryOperator
 
 class NativeUnaryOperator(Operator):
     """ An :class:`Operator` which is defined by the functionality
@@ -202,11 +204,89 @@ class NativeUnaryOperator(Operator):
         (a,) = args
         return isinstance(a, self.cls)
 
+    def finalise(self, cls: type):
+        self.cls = cls
+
     def calculate(self, a):
         return self.callable(a)
 
+class NativeBinaryOperator(Operator):
+    def __init__(self, callable: Callable[[Any, Any], Any], *,
+                 classB: type | None = None,
+                 classesB: tuple[type, ...] | None = None,
+                 mirrorClassA: bool | None = None):
+        if classB is not None:
+            classesB = (classB,)
+        if classesB is None:
+            classesB = ()
+        if mirrorClassA is None:
+            mirrorClassA = False
+
+        self.callable: Callable[[Any, Any], Any] = callable
+        self.classA: type | tuple[()] = ()
+        self.classesB: tuple[type, ...] | tuple[()] = classesB
+        self.mirrorClassA: bool = mirrorClassA
+
     def finalise(self, cls: type):
-        self.cls = cls
+        self.classA = cls
+
+    def accepts(self, *args, **kwargs):
+        if len(args) != 2 or len(kwargs) > 0:
+            return False
+
+        (a, b) = args
+
+        if not isinstance(a, self.classA):
+            return False
+
+        if self.mirrorClassA and isinstance(b, self.classA):
+            return True
+        if isinstance(b, self.classesB):
+            return True
+
+        return False
+
+    def calculate(self, a, b):
+        return self.callable(a, b)
+
+class NativeReverseBinaryOperator(Operator):
+    def __init__(self, callable: Callable[[Any, Any], Any], *,
+                 classB: type | None = None,
+                 classesB: tuple[type, ...] | None = None,
+                 mirrorClassA: bool | None = None):
+        if classB is not None:
+            classesB = (classB,)
+        if classesB is None:
+            classesB = ()
+        if mirrorClassA is None:
+            mirrorClassA = False
+
+        self.callable: Callable[[Any, Any], Any] = callable
+        self.classA: type | tuple[()] = ()
+        self.classesB: tuple[type, ...] | tuple[()] = classesB
+        self.mirrorClassA: bool = mirrorClassA
+
+    def finalise(self, cls: type):
+        self.classA = cls
+
+    def accepts(self, *args, **kwargs):
+        if len(args) != 2 or len(kwargs) > 0:
+            return False
+
+        (a, b) = args
+
+        if not isinstance(b, self.classA):
+            return False
+
+        if self.mirrorClassA and isinstance(a, self.classA):
+            return True
+        if isinstance(a, self.classesB):
+            return True
+
+        return False
+
+    def calculate(self, a, b):
+        return self.callable(b, a)
 
 
 class OperatorFinalisation:
@@ -244,3 +324,41 @@ class Unary:
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
         return UnaryPriopCombinator(priop=self.priop)
+
+class Binary:
+    def __init__(self, priop: Priop, *,
+                 classB: type | None = None,
+                 classesB: tuple[type, ...] | None = None,
+                 mirrorClassA: bool | None = None):
+        self.priop = priop
+        self.classB = classB
+        self.classesB = classesB
+        self.mirrorClassA = mirrorClassA
+
+    def __call__(self, method: Callable[[Any, Any], Any]):
+        operator = NativeBinaryOperator(
+            method,
+            classB=self.classB, classesB=self.classesB,
+            mirrorClassA=self.mirrorClassA)
+        self.priop.register(operator)
+        operatorfinalisation.enqueue(operator)
+        return BinaryPriopCombinator(priop=self.priop)
+
+class ReverseBinary:
+    def __init__(self, priop: Priop, *,
+                 classB: type | None = None,
+                 classesB: tuple[type, ...] | None = None,
+                 mirrorClassA: bool | None = None):
+        self.priop = priop
+        self.classB = classB
+        self.classesB = classesB
+        self.mirrorClassA = mirrorClassA
+
+    def __call__(self, method: Callable[[Any, Any], Any]):
+        operator = NativeReverseBinaryOperator(
+            method,
+            classB=self.classB, classesB=self.classesB,
+            mirrorClassA=self.mirrorClassA)
+        self.priop.register(operator)
+        operatorfinalisation.enqueue(operator)
+        return ReverseBinaryPriopCombinator(priop=self.priop)
