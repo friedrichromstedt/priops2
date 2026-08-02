@@ -31,6 +31,11 @@ class BinaryTest(unittest.TestCase):
         self.assertEqual(subtract(operand, 10), 32)
         self.assertEqual(subtract(100, operand), 58)
 
+        with self.assertRaises(TypeError):
+            subtract('garbage', 4.2)
+        self.assertEqual(subtract.implement('garbage', 4.2),
+                         NotImplemented)
+
 
 if __name__ == '__main__':
     unittest.main()

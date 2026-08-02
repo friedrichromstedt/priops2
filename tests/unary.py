@@ -20,6 +20,11 @@ class UnaryTest(unittest.TestCase):
         self.assertEqual(unarypriop(operand), 42)
         self.assertEqual(operand.unaryop(), 42)
 
+        with self.assertRaises(TypeError):
+            unarypriop('foo')
+        self.assertEqual(unarypriop.implement('foo'),
+                         NotImplemented)
+
 
 if __name__ == '__main__':
     unittest.main()
