@@ -94,7 +94,8 @@ class Operator(Inhibitable):
             raise TypeError(
                 f"Unsupported operands for '{self.description}'")
 
-        result = self.calculate(*args, **kwargs)
+        with self:
+            result = self.calculate(*args, **kwargs)
         if result is NotImplemented:
             raise TypeError(
                 f"Unsupported operands for '{self.description}'")
@@ -106,7 +107,9 @@ class Operator(Inhibitable):
 
         if not self.accepts(*args, **kwargs):
             return NotImplemented
-        return self.calculate(*args, **kwargs)
+
+        with self:
+            return self.calculate(*args, **kwargs)
 
 
 class Priop(Operator):
