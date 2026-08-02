@@ -1,1 +1,2 @@
-from .core import Operator, Priop
+from .core import \
+    Operator, Priop, Unary, operandclass
