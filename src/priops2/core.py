@@ -76,7 +76,7 @@ class Priop(Operator):
     #
 
     def register(self, operator: Operator):
-        self.operators.append(operator)
+        self.operators.insert(0, operator)
 
         for subordinate in self.subordinates:
             suboperator: Operator | None = \
@@ -103,8 +103,15 @@ class Priop(Operator):
                     return result
         return NotImplemented
 
+#
+# Composers for calling a :meth:`Priop.implement` method ...
+#
 
 class UnaryPriopCallComposer:
+    """ The :class:`UnaryPriopCallComposer` is called *without
+    arguments*, handing over the *operand* stored on initialisation
+    time to the :class:`Priop` stored. """
+
     def __init__(self, priop: Priop, operand):
         self.priop = priop
         self.operand = operand
@@ -138,6 +145,15 @@ class ReverseBinaryPriopCallComposer:
     def __call__(self, other):
         return self.priop.implement(other, self.operand)
 
+#
+# Classes to combine a :class:`Priop` with an *operand instance* ...
+#
+# When attributes of an object which are not functions are called,
+# the *self* argument is not handed over.  We therefore extract the
+# instance using a descriptor object.  The descriptor object is
+# instantiated with the :class:`Priop` involved, combining it with
+# the operand object on :meth:`__get__` time.
+#
 
 class UnaryPriopCombinator:
     def __init__(self, priop: Priop):
@@ -168,22 +184,10 @@ class ReverseBinaryPriopCombinator:
         return ReverseBinaryPriopCallComposer(priop=self.priop,
                                               operand=instance)
 
-
-# class UnaryBoundPriop:
-#     """ Binds together a :class:`Priop` and a unary Callable. """
-
-#     def __init__(self, priop: Priop,
-#                  method: Callable[[Any], Any]):
-#         self.priop: Priop = priop
-#         self.method: Callable[[Any], Any] = method
-
-#     def __get__(self, instance, owner):
-#         operator = UnaryCallableOperator(
-#             callable=self.method,
-#             classesA=(owner,))
-#         self.priop.register(operator)
-#         return PriopOperandCombinator(priop=self.priop)
-
+#
+# :class:`Operators` for use with callable objects as the
+# calculation implementation ...
+#
 
 type NativeOperator = \
     NativeUnaryOperator | \
@@ -288,6 +292,14 @@ class NativeReverseBinaryOperator(Operator):
     def calculate(self, a, b):
         return self.callable(b, a)
 
+#
+# Operator finalisation ...
+#
+# At definition time, the class holding the Python operator
+# overloads cannot be ascertained, so we call :meth:`finalise` of
+# the corresponding :class:`Operator` objects with the holding class
+# as argument.
+#
 
 class OperatorFinalisation:
     def __init__(self):
@@ -309,11 +321,17 @@ class OperatorFinalisation:
 
 operatorfinalisation = OperatorFinalisation()
 
+# The decorator used to decorate classes holding :class:`Operators`,
+# finalising those :class:`Operators` with the class decorated ...
+
 def operandclass(cls: type):
     for operator in operatorfinalisation.pop():
         operator.finalise(cls)
     return cls
 
+#
+# Userspace decorators ...
+#
 
 class Unary:
     def __init__(self, priop: Priop):
