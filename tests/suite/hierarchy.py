@@ -1,24 +1,24 @@
 # Developed since: August 2026
 
 import unittest
-from priops2.core import Operator, Priop
+from priops2.core import Implementation, Priop
 
 #
-# Operators ...
+# Implementations ...
 #
 
-class Addition(Operator):
+class Addition(Implementation):
     def __init__(self):
-        Operator.__init__(self, name='addition')
+        Implementation.__init__(self, name='addition')
 
     def calculate(self, a, b):
         return a + b
 
 
-class AdditionReduce(Operator):
+class AdditionReduce(Implementation):
     def __init__(self, addition):
-        Operator.__init__(self, name='reduce',
-                          superordinate=addition)
+        Implementation.__init__(self, name='reduce',
+                                superordinate=addition)
 
     def calculate(self, operands):
         return sum(operands)

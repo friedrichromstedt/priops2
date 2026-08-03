@@ -82,8 +82,8 @@ class Operator(Inhibitable):
 
     # Protocol components ...
 
-    def accepts(self, *args, **kwargs) -> bool:
-        return True
+    def ready(self, *args, **kwargs) -> bool:
+        raise NotImplementedError("Purely virtual method called")
 
     def calculate(self, *args, **kwargs):
         raise NotImplementedError("Purely virtual method called")
@@ -91,28 +91,37 @@ class Operator(Inhibitable):
     # Use of the protocol components ...
 
     def __call__(self, *args, **kwargs):
-        if self.is_inhibited():
-            raise RuntimeError(
-                f"'{self.description}' is inhibited")
-
-        if not self.accepts(*args, **kwargs):
+        if not self.ready(*args, **kwargs):
             raise TypeError(
-                f"Unsupported operands for '{self.description}'")
+                f"'{self.description}': Not ready for operands")
 
         result = self.calculate(*args, **kwargs)
         if result is NotImplemented:
             raise TypeError(
-                f"Unsupported operands for '{self.description}'")
+                f"'{self.description}': Not implemented for the "
+                "given operands")
         return result
 
     def implement(self, *args, **kwargs):
-        if self.is_inhibited():
+        if not self.ready(*args, **kwargs):
             return NotImplemented
-
-        if not self.accepts(*args, **kwargs):
-            return NotImplemented
-
         return self.calculate(*args, **kwargs)
+            # This includes the ``NotImplemented`` return value.
+
+
+class Implementation(Operator):
+    def __repr__(self):
+        return f"<'{self.description}' Implementation>"
+
+    def accepts(self, *args, **wargs):
+        return True
+
+    def ready(self, *args, **kwargs):
+        if self.is_inhibited():
+            return False
+        return self.accepts(*args, **kwargs)
+
+    # :meth:`calculate` remains unimplemented.
 
 
 class Priop(Operator):
@@ -165,17 +174,17 @@ class Priop(Operator):
     # components ...
     #
 
-    def accepts(self, *args, **kwargs):
+    def ready(self, *args, **kwargs):
         with self:
             for operator in self.operators:
-                if operator.accepts(*args, **kwargs):
+                if operator.ready(*args, **kwargs):
                     return True
             return False
 
     def calculate(self, *args, **kwargs):
         with self:
             for operator in self.operators:
-                if operator.accepts(*args, **kwargs):
+                if operator.ready(*args, **kwargs):
                     result = operator.calculate(*args, **kwargs)
                     if result is not NotImplemented:
                         return result
@@ -267,15 +276,19 @@ class ReverseBinaryPriopCombinator:
 # calculation implementation ...
 #
 
-type NativeOperator = \
-    NativeUnaryOperator | \
-    NativeBinaryOperator | NativeReverseBinaryOperator
+type NativeImplementation = \
+    NativeUnaryImplementation | \
+    NativeBinaryImplementation | \
+    NativeReverseBinaryImplementation
 
-class NativeUnaryOperator(Operator):
+class NativeUnaryImplementation(Implementation):
     """ An :class:`Operator` which is defined by the functionality
     of a specific callable taking one single argument. """
 
     def __init__(self, callable: Callable[[Any], Any]):
+        Implementation.__init__(
+            self, name='NativeUnaryImplementation')
+
         self.callable: Callable[[Any], Any] = callable
         self.cls: type | tuple[()] = ()
 
@@ -292,11 +305,14 @@ class NativeUnaryOperator(Operator):
     def calculate(self, a):
         return self.callable(a)
 
-class NativeBinaryOperator(Operator):
+class NativeBinaryImplementation(Implementation):
     def __init__(self, callable: Callable[[Any, Any], Any], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
+        Implementation.__init__(
+            self, name='NativeBinaryImplementation')
+
         if classB is not None:
             classesB = (classB,)
         if classesB is None:
@@ -331,11 +347,14 @@ class NativeBinaryOperator(Operator):
     def calculate(self, a, b):
         return self.callable(a, b)
 
-class NativeReverseBinaryOperator(Operator):
+class NativeReverseBinaryImplementation(Implementation):
     def __init__(self, callable: Callable[[Any, Any], Any], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
+        Implementation.__init__(
+            self, name='NativeReverseBinaryImplementation')
+
         if classB is not None:
             classesB = (classB,)
         if classesB is None:
@@ -381,9 +400,10 @@ class NativeReverseBinaryOperator(Operator):
 
 class OperatorFinalisation:
     def __init__(self):
-        self.waitinglists: dict[int, list[NativeOperator]] = {}
+        self.waitinglists: \
+            dict[int, list[NativeImplementation]] = {}
 
-    def enqueue(self, operator: NativeOperator):
+    def enqueue(self, operator: NativeImplementation):
         ident = threading.current_thread().ident
         assert ident is not None
 
@@ -416,7 +436,7 @@ class Unary:
         self.priop = priop
 
     def __call__(self, method: Callable[[Any], Any]):
-        operator = NativeUnaryOperator(callable=method)
+        operator = NativeUnaryImplementation(callable=method)
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
         return UnaryPriopCombinator(priop=self.priop)
@@ -432,7 +452,7 @@ class Binary:
         self.mirrorClassA = mirrorClassA
 
     def __call__(self, method: Callable[[Any, Any], Any]):
-        operator = NativeBinaryOperator(
+        operator = NativeBinaryImplementation(
             method,
             classB=self.classB, classesB=self.classesB,
             mirrorClassA=self.mirrorClassA)
@@ -451,7 +471,7 @@ class ReverseBinary:
         self.mirrorClassA = mirrorClassA
 
     def __call__(self, method: Callable[[Any, Any], Any]):
-        operator = NativeReverseBinaryOperator(
+        operator = NativeReverseBinaryImplementation(
             method,
             classB=self.classB, classesB=self.classesB,
             mirrorClassA=self.mirrorClassA)

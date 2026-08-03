@@ -4,7 +4,7 @@ from typing import Any
 from collections.abc import Callable
 import threading
 import numpy
-from .core import Operator
+from .core import Implementation
 from .vendor import RichPriop, VendorPriop, \
     add as vendoradd
 
@@ -107,12 +107,12 @@ def withbarrier(fn):
 
     return decorated
 
-class UfuncAccumulateOperator(Operator):
+class UfuncAccumulateImplementation(Implementation):
     def __init__(self,
                  accumulate: Callable[[Any], Any],
-                 superordinate: BinaryUfuncOperator):
-        Operator.__init__(self, name='accumulate',
-                          superordinate=superordinate)
+                 superordinate: BinaryUfuncImplementation):
+        Implementation.__init__(self, name='accumulate',
+                                superordinate=superordinate)
         self.accumulate = accumulate
 
     @withbarrier
@@ -125,12 +125,12 @@ class UfuncAccumulateOperator(Operator):
     def calculate(self, *args, **kwargs):
         return self.accumulate(*args, **kwargs)
 
-class BinaryUfuncOperator(Operator):
+class BinaryUfuncImplementation(Implementation):
     def __init__(self, name: str, ufunc: numpy.ufunc):
-        Operator.__init__(self, name=name)
+        Implementation.__init__(self, name=name)
         self.ufunc: numpy.ufunc = ufunc
 
-        self.accumulate = UfuncAccumulateOperator(
+        self.accumulate = UfuncAccumulateImplementation(
             accumulate=ufunc.accumulate,
             superordinate=self)
 
@@ -146,22 +146,24 @@ class BinaryUfuncOperator(Operator):
         return self.ufunc(*args, **kwargs)
 
 
-numpyaddoperator = BinaryUfuncOperator(name='add', ufunc=numpy.add)
+numpyaddimplementation = \
+    BinaryUfuncImplementation(name='add', ufunc=numpy.add)
 # add.numpypriop.register(numpyaddoperator)
 
 
 class NumpyPriop(RichPriop):
-    def __init__(self, numpyoperator: Operator,
+    def __init__(self, numpyimplementation: Implementation,
                  vendorpriop: VendorPriop):
-        RichPriop.__init__(self, name=f"ufunc-{numpyoperator.name}")
+        RichPriop.__init__(
+            self, name=f"ufunc-{numpyimplementation.name}")
 
-        vendorpriop.numpypriop.register(numpyoperator)
+        vendorpriop.numpypriop.register(numpyimplementation)
         self.inhibits(vendorpriop.numpypriop)
             # These two calls recurse into the subordinate
             # :class:`Operators`.
 
 
-add = NumpyPriop(numpyaddoperator, vendoradd)
+add = NumpyPriop(numpyaddimplementation, vendoradd)
 
 
 # ufunc_add = RichPriop(name='ufunc add')

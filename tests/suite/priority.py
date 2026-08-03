@@ -1,7 +1,7 @@
 # Developed since: August 2026
 
 import unittest
-from priops2 import Priop, Operator
+from priops2 import Priop, Implementation
 
 
 class TopOperand:
@@ -11,9 +11,9 @@ class SubOperand(TopOperand):
     ...
 
 
-class TopOperator(Operator):
+class TopImplementation(Implementation):
     def __init__(self):
-        Operator.__init__(self, 'top operator')
+        Implementation.__init__(self, 'top implementation')
 
     def accepts(self, a):
         return isinstance(a, TopOperand)
@@ -21,9 +21,9 @@ class TopOperator(Operator):
     def calculate(self, a):
         return 1
 
-class SubOperator(Operator):
+class SubImplementation(Implementation):
     def __init__(self):
-        Operator.__init__(self, 'sub operator')
+        Implementation.__init__(self, 'sub Iimplementation')
 
     def accepts(self, a):
         return isinstance(a, SubOperand)
@@ -31,12 +31,12 @@ class SubOperator(Operator):
     def calculate(self, a):
         return 2
 
-topoperator = TopOperator()
-suboperator = SubOperator()
+topimplementation = TopImplementation()
+subimplementation = SubImplementation()
 
 priop = Priop('priop')
-priop.register(topoperator)
-priop.register(suboperator)
+priop.register(topimplementation)
+priop.register(subimplementation)
 
 
 class PriorityTest(unittest.TestCase):
