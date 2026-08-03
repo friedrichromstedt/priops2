@@ -176,6 +176,9 @@ class Priop(Operator):
 
     def ready(self, *args, **kwargs):
         with self:
+            if self.is_inhibited():
+                return False
+
             for operator in self.operators:
                 if operator.ready(*args, **kwargs):
                     return True
@@ -183,6 +186,9 @@ class Priop(Operator):
 
     def calculate(self, *args, **kwargs):
         with self:
+            if self.is_inhibited():
+                return NotImplemented
+
             for operator in self.operators:
                 if operator.ready(*args, **kwargs):
                     result = operator.calculate(*args, **kwargs)
