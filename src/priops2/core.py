@@ -59,6 +59,9 @@ class Operator(Inhibitable):
 
         self.subordinates: list[Self] = []
 
+    def __repr__(self):
+        return f"<'{self.description}' Operator>"
+
     #
     # Subordinate management ...
     #
@@ -117,6 +120,9 @@ class Priop(Operator):
                  superordinate: Self | None = None):
         Operator.__init__(self, name, superordinate)
         self.operators: list[Operator] = []
+
+    def __repr__(self):
+        return f"<'{self.description}' Priop>"
 
     #
     # Registration ...

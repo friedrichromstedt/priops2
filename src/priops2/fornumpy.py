@@ -1,0 +1,173 @@
+# Developed since: August 2026
+
+from typing import Any
+from collections.abc import Callable
+import threading
+import numpy
+from .core import Operator
+from .vendor import ufunc_add
+
+"""
+class AddOperator(Operator):
+    def __init__(self):
+        Operator.__init__(self, name='add')
+
+    def accepts(self, *args,
+                out=None, where=None, casting=None, order=None,
+                dtype=None, subok=None, **kwargs) -> bool:
+        if len(args) != 2 or len(kwargs) > 0:
+            return False
+        return True
+
+    def calculate(self, *args, **kwargs):
+        return numpy.add(*args, **kwargs)
+"""
+
+class Activation:
+    def __init__(self):
+        self.activations: dict[int, list[bool]] = {}
+        self.default_activation: bool = True
+
+    def is_set(self) -> bool:
+        ident = threading.current_thread().ident
+        assert ident is not None
+
+        if ident in self.activations:
+            stack = self.activations[ident]
+            return stack[-1]
+        else:
+            return self.default_activation
+
+    def default_state(self, state: bool):
+        self.default_activation = state
+
+    def enterstate(self, state: bool):
+        ident = threading.current_thread().ident
+        assert ident is not None
+
+        self.activations.setdefault(ident, [])
+        self.activations[ident].append(state)
+
+    def leavestate(self):
+        ident = threading.current_thread().ident
+        assert ident is not None
+
+        self.activations[ident].pop()
+        if len(self.activations[ident]) == 0:
+            del self.activations[ident]
+
+activation = Activation()
+
+def default_enable():
+    activation.default_state(True)
+def default_disable():
+    activation.default_state(False)
+
+class State:
+    def __init__(self, activation: Activation, state: bool):
+        self.activation = activation
+        self.state = state
+
+    def __enter__(self):
+        self.activation.enterstate(self.state)
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        self.activation.leavestate()
+
+enabled = State(activation=activation, state=True)
+disabled = State(activation=activation, state=False)
+
+# Use like this::
+#
+#   with priops2.fornumpy.enabled:
+#       (...)
+
+
+def withbarrier(fn):
+    """ This is a decorator for :meth:`Operator.accepts` methods.
+    When the *activation* is not *set*, the corresponding
+    :class:`Operator` won't accept anything. """
+
+    def decorated(*args, **kwargs):
+        if not activation.is_set():
+            return False
+        return fn(*args, **kwargs)
+
+    return decorated
+
+class UfuncAccumulateOperator(Operator):
+    def __init__(self,
+                 accumulate: Callable[[Any], Any],
+                 superordinate: BinaryUfuncOperator):
+        Operator.__init__(self, name='accumulate',
+                          superordinate=superordinate)
+        self.accumulate = accumulate
+
+    @withbarrier
+    def accepts(self, *args,
+                axis=None, dtype=None, out=None, **kwargs) -> bool:
+        if len(args) != 1 or len(kwargs) > 0:
+            return False
+        return True
+
+    def calculate(self, *args, **kwargs):
+        return self.accumulate(*args, **kwargs)
+
+class BinaryUfuncOperator(Operator):
+    def __init__(self, name: str, ufunc: numpy.ufunc):
+        Operator.__init__(self, name=name)
+        self.ufunc: numpy.ufunc = ufunc
+
+        self.accumulate = UfuncAccumulateOperator(
+            accumulate=ufunc.accumulate,
+            superordinate=self)
+
+    @withbarrier
+    def accepts(self, *args,
+                out=None, where=None, casting=None, order=None,
+                dtype=None, subok=None, **kwargs) -> bool:
+        if len(args) != 2 or len(kwargs) > 0:
+            return False
+        return True
+
+    def calculate(self, *args, **kwargs):
+        return self.ufunc(*args, **kwargs)
+
+
+addoperator = BinaryUfuncOperator(name='add', ufunc=numpy.add)
+ufunc_add.register(addoperator)
+
+
+"""
+class UnaryCallOperator(Operator):
+    def __init__(self, name: str,
+                 callable: Callable[[Any], Any],
+                 superordinate: Operator | None = None):
+        Operator.__init__(self, name=name,
+                          superordinate=superordinate)
+        self.callable = callable
+
+    def calculate(self, a):
+        return self.callable(a)
+
+class BinaryCallOperator(Operator):
+    def __init__(self, name: str,
+                 callable: Callable[[Any, Any], Any],
+                 superordinate: Operator | None = None):
+        Operator.__init__(self, name=name,
+                          superordinate=superordinate)
+        self.callable = callable
+
+    def calculate(self, a, b):
+        return self.callable(a, b)
+
+
+class BinaryUfuncOperator(BinaryCallOperator):
+    def __init__(self, name: str, ufunc: numpy.ufunc):
+        BinaryCallOperator.__init__(self, name=name, callable=ufunc)
+
+        self.reduce = UnaryCallOperator(
+            name='reduce', callable=ufunc.reduce,
+            superordinate=self)
+"""
