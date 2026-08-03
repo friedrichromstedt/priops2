@@ -5,7 +5,8 @@ from collections.abc import Callable
 import threading
 import numpy
 from .core import Operator
-from .vendor import ufunc_add
+from .vendor import RichPriop, VendorPriop, \
+    add
 
 """
 class AddOperator(Operator):
@@ -135,8 +136,27 @@ class BinaryUfuncOperator(Operator):
         return self.ufunc(*args, **kwargs)
 
 
-addoperator = BinaryUfuncOperator(name='add', ufunc=numpy.add)
-ufunc_add.register(addoperator)
+numpyaddoperator = BinaryUfuncOperator(name='add', ufunc=numpy.add)
+# add.numpypriop.register(numpyaddoperator)
+
+
+class NumpyPriop(RichPriop):
+    def __init__(self, numpyoperator: Operator,
+                 vendorpriop: VendorPriop):
+        RichPriop.__init__(self, name=f"ufunc-{numpyoperator.name}")
+
+        vendorpriop.numpypriop.register(numpyoperator)
+        self.inhibits(vendorpriop.numpypriop)
+            # These two calls recurse into the subordinate
+            # :class:`Operators`.
+
+
+numpyadd = NumpyPriop(numpyaddoperator, add)
+
+
+# ufunc_add = RichPriop(name='ufunc add')
+# ufunc_add.register(add)
+# ufunc_add.inhibits(numpy_add)
 
 
 """

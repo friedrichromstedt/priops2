@@ -16,5 +16,6 @@ class FornumpyTest(unittest.TestCase):
         self.assertListEqual(add.accumulate([1, 2, 3]).tolist(),
                              [1, 3, 6])
 
+
 if __name__ == '__main__':
     unittest.main()

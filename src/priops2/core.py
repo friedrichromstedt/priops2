@@ -34,11 +34,13 @@ class Inhibitable:
             return True
         return False
 
+    """
     def __enter__(self):
         self.inhibit()
 
     def __exit__(self, exc_type, exc_value, traceback):
         self.permit()
+    """
 
 #
 # Operator and Priop definition ...
@@ -97,8 +99,7 @@ class Operator(Inhibitable):
             raise TypeError(
                 f"Unsupported operands for '{self.description}'")
 
-        with self:
-            result = self.calculate(*args, **kwargs)
+        result = self.calculate(*args, **kwargs)
         if result is NotImplemented:
             raise TypeError(
                 f"Unsupported operands for '{self.description}'")
@@ -111,8 +112,7 @@ class Operator(Inhibitable):
         if not self.accepts(*args, **kwargs):
             return NotImplemented
 
-        with self:
-            return self.calculate(*args, **kwargs)
+        return self.calculate(*args, **kwargs)
 
 
 class Priop(Operator):
@@ -120,6 +120,7 @@ class Priop(Operator):
                  superordinate: Self | None = None):
         Operator.__init__(self, name, superordinate)
         self.operators: list[Operator] = []
+        self.inhibited_operators: list[Operator] = []
 
     def __repr__(self):
         return f"<'{self.description}' Priop>"
@@ -138,23 +139,47 @@ class Priop(Operator):
                 subordinate.register(suboperator)
 
     #
+    # Inhibition ...
+    #
+
+    def inhibits(self, operator: Operator):
+        self.inhibited_operators.append(operator)
+
+        for subordinate in self.subordinates:
+            suboperator: Operator | None = \
+                operator.find_subordinate(subordinate.name)
+            if suboperator is not None:
+                subordinate.inhibits(suboperator)
+
+    def __enter__(self):
+        for inhibited in self.inhibited_operators:
+            inhibited.inhibit()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        for inhibited in self.inhibited_operators:
+            inhibited.permit()
+
+    #
     # Implementation of the calculation framework protocol
     # components ...
     #
 
     def accepts(self, *args, **kwargs):
-        for operator in self.operators:
-            if operator.accepts(*args, **kwargs):
-                return True
-        return False
+        with self:
+            for operator in self.operators:
+                if operator.accepts(*args, **kwargs):
+                    return True
+            return False
 
     def calculate(self, *args, **kwargs):
-        for operator in self.operators:
-            if operator.accepts(*args, **kwargs):
-                result = operator.calculate(*args, **kwargs)
-                if result is not NotImplemented:
-                    return result
-        return NotImplemented
+        with self:
+            for operator in self.operators:
+                if operator.accepts(*args, **kwargs):
+                    result = operator.calculate(*args, **kwargs)
+                    if result is not NotImplemented:
+                        return result
+            return NotImplemented
 
 #
 # Composers for calling a :meth:`Priop.implement` method ...
