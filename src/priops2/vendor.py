@@ -18,10 +18,3 @@ class VendorPriop(RichPriop):
 
 add = VendorPriop('add')
     # The user can register his own Operators here.
-
-"""
-numpy_add = RichPriop('numpy add')
-    # :mod:`priops2.fornumpy` will install an Operator for the
-    # 'add' ufunc here.
-add.register(numpy_add)
-"""

@@ -9,22 +9,6 @@ from .vendor import RichPriop, VendorPriop, \
     add as vendoradd
 from .usenumpy import activation
 
-"""
-class AddOperator(Operator):
-    def __init__(self):
-        Operator.__init__(self, name='add')
-
-    def accepts(self, *args,
-                out=None, where=None, casting=None, order=None,
-                dtype=None, subok=None, **kwargs) -> bool:
-        if len(args) != 2 or len(kwargs) > 0:
-            return False
-        return True
-
-    def calculate(self, *args, **kwargs):
-        return numpy.add(*args, **kwargs)
-"""
-
 
 def withbarrier(fn):
     """ This is a decorator for :meth:`Operator.accepts` methods of
@@ -89,7 +73,6 @@ class BinaryUfuncImplementation(Implementation):
 
 numpyaddimplementation = \
     BinaryUfuncImplementation(name='add', ufunc=numpy.add)
-# add.numpypriop.register(numpyaddoperator)
 
 
 class NumpyPriop(RichPriop):
@@ -106,42 +89,3 @@ class NumpyPriop(RichPriop):
 
 
 add = NumpyPriop(numpyaddimplementation, vendoradd)
-
-
-# ufunc_add = RichPriop(name='ufunc add')
-# ufunc_add.register(add)
-# ufunc_add.inhibits(numpy_add)
-
-
-"""
-class UnaryCallOperator(Operator):
-    def __init__(self, name: str,
-                 callable: Callable[[Any], Any],
-                 superordinate: Operator | None = None):
-        Operator.__init__(self, name=name,
-                          superordinate=superordinate)
-        self.callable = callable
-
-    def calculate(self, a):
-        return self.callable(a)
-
-class BinaryCallOperator(Operator):
-    def __init__(self, name: str,
-                 callable: Callable[[Any, Any], Any],
-                 superordinate: Operator | None = None):
-        Operator.__init__(self, name=name,
-                          superordinate=superordinate)
-        self.callable = callable
-
-    def calculate(self, a, b):
-        return self.callable(a, b)
-
-
-class BinaryUfuncOperator(BinaryCallOperator):
-    def __init__(self, name: str, ufunc: numpy.ufunc):
-        BinaryCallOperator.__init__(self, name=name, callable=ufunc)
-
-        self.reduce = UnaryCallOperator(
-            name='reduce', callable=ufunc.reduce,
-            superordinate=self)
-"""

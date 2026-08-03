@@ -34,14 +34,6 @@ class Inhibitable:
             return True
         return False
 
-    """
-    def __enter__(self):
-        self.inhibit()
-
-    def __exit__(self, exc_type, exc_value, traceback):
-        self.permit()
-    """
-
 #
 # Operator and Priop definition ...
 #
