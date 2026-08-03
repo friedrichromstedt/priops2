@@ -15,11 +15,14 @@ class InhibitionTest(unittest.TestCase):
         operator = DummyOperator('an-operator')
 
         priop.register(operator)
+        priop.inhibits(operator)
 
         self.assertEqual(priop.implement(), 42)
         self.assertEqual(priop(), 42)
 
         with priop:
+            self.assertTrue(operator.is_inhibited())
+            self.assertEqual(operator.implement(), NotImplemented)
             self.assertEqual(priop.implement(), NotImplemented)
             with self.assertRaises(RuntimeError):
                 priop()

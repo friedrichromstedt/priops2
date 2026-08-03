@@ -6,7 +6,7 @@ import threading
 import numpy
 from .core import Operator
 from .vendor import RichPriop, VendorPriop, \
-    add
+    add as vendoradd
 
 """
 class AddOperator(Operator):
@@ -86,13 +86,23 @@ disabled = State(activation=activation, state=False)
 
 
 def withbarrier(fn):
-    """ This is a decorator for :meth:`Operator.accepts` methods.
+    """ This is a decorator for :meth:`Operator.accepts` methods of
+    numpy-related :class:`Operators`.
+
     When the *activation* is not *set*, the corresponding
-    :class:`Operator` won't accept anything. """
+    :class:`Operator` won't accept anything.
+
+    When one of the positional arguments features an
+    :attr:`__array_ufunc__` attribute which is ``None``, the return
+    value will also be ``False``. """
 
     def decorated(*args, **kwargs):
         if not activation.is_set():
             return False
+        for arg in args:
+            if hasattr(arg, '__array_ufunc__') and \
+                    arg.__array_ufunc__ is None:
+                return False
         return fn(*args, **kwargs)
 
     return decorated
@@ -151,7 +161,7 @@ class NumpyPriop(RichPriop):
             # :class:`Operators`.
 
 
-numpyadd = NumpyPriop(numpyaddoperator, add)
+add = NumpyPriop(numpyaddoperator, vendoradd)
 
 
 # ufunc_add = RichPriop(name='ufunc add')
