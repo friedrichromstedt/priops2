@@ -4,7 +4,7 @@ import unittest
 import numpy
 from numpy.typing import ArrayLike
 from priops2 import operandclass, Binary, ReverseBinary, add
-import priops2.fornumpy
+import priops2.fornumpy, priops2.usenumpy
 
 
 @operandclass
@@ -20,11 +20,11 @@ class PriopsOperand:
                 a, b = inputs
                 return priops2.fornumpy.add.implement(a, b)
 
-    @Binary(add, classB=object)
+    @Binary(add, classesB=(numpy.ndarray, list))
     def __add__(self, other: ArrayLike):
         return self.ndarrayvalue + numpy.asarray(other)
 
-    @ReverseBinary(add, classB=object)
+    @ReverseBinary(add, classesB=(numpy.ndarray, list))
     def __radd__(self, other: ArrayLike):
         return numpy.asarray(other) + self.ndarrayvalue
 
@@ -54,6 +54,14 @@ class FornumpyTest(unittest.TestCase):
             (c + a).tolist(), [101, 202])
         self.assertListEqual(
             numpy.add(c, a).tolist(), [101, 202])
+
+        d = 'foobar'
+        with self.assertRaises(TypeError):
+                # operand type(s) all returned NotImplemented from
+                # __array_ufunc__
+            add.implement(a, d)
+        with priops2.usenumpy.disabled:
+            self.assertEqual(add.implement(a, d), NotImplemented)
 
 
 if __name__ == '__main__':
