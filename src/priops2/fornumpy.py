@@ -157,9 +157,10 @@ class NumpyPriop(RichPriop):
         RichPriop.__init__(
             self, name=f"ufunc-{numpyimplementation.name}")
 
+        self.register(vendorpriop)
         vendorpriop.numpypriop.register(numpyimplementation)
         self.inhibits(vendorpriop.numpypriop)
-            # These two calls recurse into the subordinate
+            # These three calls recurse into the subordinate
             # :class:`Operators`.
 
 

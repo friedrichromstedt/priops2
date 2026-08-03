@@ -35,7 +35,25 @@ class FornumpyTest(unittest.TestCase):
         b = [42, 43]
         c = numpy.asarray([100, 200])
 
-        print(a + b)
+        self.assertListEqual(
+            (a + b).tolist(), [43, 45])
+        self.assertListEqual(
+            numpy.add(a, b).tolist(), [43, 45])
+
+        self.assertListEqual(
+            (b + a).tolist(), [43, 45])
+        self.assertListEqual(
+            numpy.add(b, a).tolist(), [43, 45])
+
+        self.assertListEqual(
+            (a + c).tolist(), [101, 202])
+        self.assertListEqual(
+            numpy.add(a, c).tolist(), [101, 202])
+
+        self.assertListEqual(
+            (c + a).tolist(), [101, 202])
+        self.assertListEqual(
+            numpy.add(c, a).tolist(), [101, 202])
 
 
 if __name__ == '__main__':
