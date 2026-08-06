@@ -15,10 +15,8 @@ class PriopsOperand:
     def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
         if ufunc is numpy.add:
             if method == '__call__':
-                if len(inputs) != 2:
-                    return NotImplemented
-                a, b = inputs
-                return priops2.fornumpy.add.implement(a, b)
+                return priops2.fornumpy.add.implement(
+                    *inputs, **kwargs)
 
     @Binary(add, classesB=(numpy.ndarray, list))
     def __add__(self, other: ArrayLike):
