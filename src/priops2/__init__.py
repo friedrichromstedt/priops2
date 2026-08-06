@@ -1,5 +1,6 @@
 from .core import \
     Implementation, Priop, \
+    UnaryImplementation, BinaryImplementation, \
     Unary, Binary, ReverseBinary, operandclass
 from .vendor import RichPriop, \
     add, subtract, multiply, matmul, divide, logaddexp, \

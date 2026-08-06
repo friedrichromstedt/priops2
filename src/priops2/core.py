@@ -116,6 +116,62 @@ class Implementation(Operator):
     # :meth:`calculate` remains unimplemented.
 
 
+class UnaryImplementation(Implementation):
+    def __init__(self, name: str,
+                 superordinate: Self | None = None, *,
+                 classA: type | None = None,
+                 classesA: tuple[type, ...] | None = None):
+        Implementation.__init__(self, name,
+                                superordinate=superordinate)
+
+        if classA is not None:
+            classesA = (classA,)
+        if classesA is None:
+            raise ValueError("No classes to match")
+
+        self.classesA = classesA
+
+    def accepts(self, *args, **kwargs):
+        if len(args) != 1:
+            return False
+        if len(kwargs) > 0:
+            return False
+
+        (a,) = args
+        return isinstance(a, self.classesA)
+
+
+class BinaryImplementation(Implementation):
+    def __init__(self, name: str,
+                 superordinate: Self | None = None, *,
+                 classA: type | None = None,
+                 classesA: tuple[type, ...] | None = None,
+                 classB: type | None = None,
+                 classesB: tuple[type, ...] | None = None):
+        Implementation.__init__(self, name,
+                                superordinate=superordinate)
+
+        if classA is not None:
+            classesA = (classA,)
+        if classB is not None:
+            classesB = (classB,)
+
+        if classesA is None or classesB is None:
+            raise ValueError("Missing classes to match")
+
+        (self.classesA, self.classesB) = (classesA, classesB)
+
+    def accepts(self, *args, **kwargs):
+        if len(args) != 2:
+            return False
+        if len(kwargs) > 0:
+            return False
+
+        (a, b) = args
+        return isinstance(a, self.classesA) and \
+            isinstance(b, self.classesB)
+
+
 class Priop(Operator):
     def __init__(self, name: str,
                  superordinate: Self | None = None):
