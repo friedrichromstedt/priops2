@@ -105,7 +105,7 @@ class Implementation(Operator):
     def __repr__(self):
         return f"<'{self.description}' Implementation>"
 
-    def accepts(self, *args, **wargs):
+    def accepts(self, *args, **kwargs):
         return True
 
     def ready(self, *args, **kwargs):
