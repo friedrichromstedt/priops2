@@ -5,6 +5,10 @@ from typing import Self, Any
 from collections.abc import Callable
 import threading
 
+#
+# Threadsafe inhibition of objects.  :class:`Inhibitable` only
+# provides the state management, not the semantics.
+#
 
 class Inhibitable:
     def __init__(self):
@@ -75,14 +79,28 @@ class Operator(Inhibitable):
     # Protocol components ...
 
     def ready(self, *args, **kwargs) -> bool:
+        """ Returns whetehr this :class:`Operator` is *ready* to
+        *calculate* a result from the given *args* and *kwargs*. """
+
         raise NotImplementedError("Purely virtual method called")
 
     def calculate(self, *args, **kwargs):
+        """ Performs an actual calculation. """
+
         raise NotImplementedError("Purely virtual method called")
 
     # Use of the protocol components ...
 
     def __call__(self, *args, **kwargs):
+        """ *Calling* an :class:`Operator` means to:
+
+        1.  Check if the :class:`Operator` is *ready* for the call
+            arguments (raising an :class:`TypeError` if it isn't);
+        2.  Perform the *calculation*;
+        3.  If the result is ``NotImplemented``, a
+            :class:`TypeError` is raised, otherwise the result is
+            returned. """
+
         if not self.ready(*args, **kwargs):
             raise TypeError(
                 f"'{self.description}': Not ready for operands")
@@ -95,6 +113,16 @@ class Operator(Inhibitable):
         return result
 
     def implement(self, *args, **kwargs):
+        """ Asking an :operator:`Operator` to *implement* an
+        operation means to:
+
+        1.  Return ``NotImplemented`` when the :class:`Operator` is
+            not *ready* for the arguments;
+        2.  Calculate the result, and return it.
+
+        Notice that the *calculation* can result in
+        ``NotImplemented`` as well. """
+
         if not self.ready(*args, **kwargs):
             return NotImplemented
         return self.calculate(*args, **kwargs)
@@ -106,9 +134,19 @@ class Implementation(Operator):
         return f"<'{self.description}' Implementation>"
 
     def accepts(self, *args, **kwargs):
+        """ This method defines whether it is possible to calculate
+        some result from the given arguments (including the
+        possibility of ``NotImplemented``) without raising an
+        exception, by handing over the arguments to
+        :meth:`calculate`.  This method is meant to be overridden by
+        actual :class:`Implemenatation`. """
+
         return True
 
     def ready(self, *args, **kwargs):
+        """ An :class:`Implementation` is *ready* for the arguments,
+        when it is *not inhibited*, and can *accept* the arguments.
+        """
         if self.is_inhibited():
             return False
         return self.accepts(*args, **kwargs)
