@@ -11,6 +11,16 @@ import threading
 #
 
 class Inhibitable:
+    """ An :class:`Inhibitable` maintains a per-thread *level of
+    inhibition*.  On calling its :meth:`inhibit`, the counter is
+    incremented, when calling :meth:`permit` it is decremented.  On
+    inhibition, the counter for the calling thread defaults to 0.
+    When the counter reaches null on permit, it is removed.
+
+    The :class:`Inhibitable` is considered *inhibited* for a thread
+    (:meth:`is_inhibited`) when the thread counter exists (so it is
+    not null). """
+
     def __init__(self):
         self.inhibition: dict[int, int] = {}
             # {thread ID: inhibition level}
@@ -43,8 +53,39 @@ class Inhibitable:
 #
 
 class Operator(Inhibitable):
+    """ An :class:`Operator` is an object with a *name*, which can
+    be asked to carry out a certain operation.  Two ways for this
+    are declared:
+
+    1.  *Calling* the :class:`Operator` with a set of arguments;
+    2.  Invoking its :meth:`implement` with the same arguments.
+
+    While the first operation raises exceptions when the operation
+    cannot be invoked, the second one returns ``NotImplemented``.
+    Using :meth:`implement` is therefore suited to *implement*
+    Python operator overloads.
+
+    Upon either way, :meth:`ready` will be consulted to check if the
+    :class:`Operator` is *ready* for a set of arguments.  In case
+    that this check succeeds, :meth:`calculate` is called with the
+    same arguments.
+
+    :meth:`ready` and :meth:`calculate` are purely virtual in
+    :class:`Operator`.
+
+    An :class:`Operator` can have a set of :attr:`subordinates`.
+    Subordinates should be instantiated with the *superordinate*
+    initialisation argument.
+
+    A :attr:`description` is derived from the *name* handed over and
+    the :attr:`description` of the *superordiante*, when an
+    *superordinate* is provided.
+
+    :class:`Operators` are *inhibitable* objects, as a sub class of
+    :class:`Inhibitable`. """
+
     def __init__(self, name: str,
-                 superordinate: Self | None = None):
+                 superordinate: Operator | None = None):
         Inhibitable.__init__(self)
 
         self.name: str = name
@@ -56,6 +97,11 @@ class Operator(Inhibitable):
             superordinate.add_subordinate(self)
 
         self.subordinates: list[Self] = []
+            # E.g., :class:`Priops` expects that
+            # :attr:`subordinates` holds :class:`Priops` in turn, as
+            # registering an :class:`Operator` at a :class:`Priop`
+            # calls :meth:`register` of the subordinate
+            # :class:`Priops`.
 
     def __repr__(self):
         return f"<'{self.description}' Operator>"
@@ -67,7 +113,7 @@ class Operator(Inhibitable):
     def add_subordinate(self, subordinate: Self):
         self.subordinates.append(subordinate)
 
-    def find_subordinate(self, name: str):
+    def find_subordinate(self, name: str) -> Self | None:
         for subordinate in self.subordinates:
             if subordinate.name == name:
                 return subordinate
@@ -79,7 +125,7 @@ class Operator(Inhibitable):
     # Protocol components ...
 
     def ready(self, *args, **kwargs) -> bool:
-        """ Returns whetehr this :class:`Operator` is *ready* to
+        """ Returns whether this :class:`Operator` is *ready* to
         *calculate* a result from the given *args* and *kwargs*. """
 
         raise NotImplementedError("Purely virtual method called")
@@ -130,6 +176,10 @@ class Operator(Inhibitable):
 
 
 class Implementation(Operator):
+    """ :class:`Implementations` define their *readiness* based on
+    whether they are *inhibited* and based on an
+    :class:`Implementation`-specific :meth:`accepts`. """
+
     def __repr__(self):
         return f"<'{self.description}' Implementation>"
 
@@ -139,7 +189,7 @@ class Implementation(Operator):
         possibility of ``NotImplemented``) without raising an
         exception, by handing over the arguments to
         :meth:`calculate`.  This method is meant to be overridden by
-        actual :class:`Implemenatation`. """
+        actual :class:`Implementations`. """
 
         return True
 
@@ -156,9 +206,14 @@ class Implementation(Operator):
 
 class UnaryImplementation(Implementation):
     def __init__(self, name: str,
-                 superordinate: Self | None = None, *,
+                 superordinate: Operator | None = None, *,
                  classA: type | None = None,
                  classesA: tuple[type, ...] | None = None):
+        """ *classA* and *classesA* define the set of operands
+        *accepted*.  *classA* is used to specify a singular class; a
+        *tuple* of classes can be handed over by *classesA*.
+        *classA* overrides *classesA*."""
+
         Implementation.__init__(self, name,
                                 superordinate=superordinate)
 
@@ -181,7 +236,7 @@ class UnaryImplementation(Implementation):
 
 class BinaryImplementation(Implementation):
     def __init__(self, name: str,
-                 superordinate: Self | None = None, *,
+                 superordinate: Operator | None = None, *,
                  classA: type | None = None,
                  classesA: tuple[type, ...] | None = None,
                  classB: type | None = None,
@@ -211,8 +266,25 @@ class BinaryImplementation(Implementation):
 
 
 class Priop(Operator):
+    """ A :class:`Priop` is an :class:`Operator`, which is defined
+    by a set of associated other :class:`Operators`.  An
+    :class:`Operator` can *inhibit* a set of :class:`Inhibitables`
+    when entering :meth:`ready` and :meth:`calculate`.
+
+    New associated :class:`Operators` are added via
+    :meth:`register`.  :class:`Operators` to *inhibit* are added via
+    :meth:`inhibits`.  The :attr:`subordinates` are used in these
+    methods: When the :class:`Operator` given has subordinates with
+    a name equal to an subordinate of *self*, the *registration*
+    (:meth:`register`) or, resp., the *inhibition declaration*
+    (:meth:`inhibits`) will recurse into this pair.
+
+    Readiness (:meth:`ready`) and calculation (:meth:`calculate`)
+    are defined by the associated :class:`Operators`.  These methods
+    also respect the *inhibition* state of the :class:`Priop`. """
+
     def __init__(self, name: str,
-                 superordinate: Self | None = None):
+                 superordinate: Operator | None = None):
         Operator.__init__(self, name, superordinate)
         self.operators: list[Operator] = []
         self.inhibited_operators: list[Operator] = []
@@ -260,7 +332,7 @@ class Priop(Operator):
     # components ...
     #
 
-    def ready(self, *args, **kwargs):
+    def ready(self, *args, **kwargs) -> bool:
         with self:
             if self.is_inhibited():
                 return False
@@ -364,8 +436,12 @@ class ReverseBinaryPriopCombinator:
                                               operand=instance)
 
 #
-# :class:`Operators` for use with callable objects as the
-# calculation implementation ...
+# :class:`Implementations` for use with methods as the calculation
+# implementation ...
+#
+# These :class:`Implementations` need to be *finalised* by
+# :meth:`finalise`.  This last step defines the class of the first
+# operand accepted.
 #
 
 type NativeImplementation = \
@@ -402,6 +478,10 @@ class NativeBinaryImplementation(Implementation):
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
+        """ With *mirrorClassA* true, *classA* will be accepted for
+        the second operand, additinally to the specifications via
+        *classB* and *classesB*. """
+
         Implementation.__init__(
             self, name='NativeBinaryImplementation')
 
@@ -444,6 +524,15 @@ class NativeReverseBinaryImplementation(Implementation):
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
+        """ On :meth:`calculate` time, the arguments ``(a, b)``
+        handed over will be passed on to the *callable* as ``(b,
+        a)`.
+
+        The first operand given via *args* is the *second* one for
+        the :attr:`callable`; the *first* argument for
+        :attr:`callable` is the *second* argument for
+        :meth:`accepts` and :meth:`calculate`. """
+
         Implementation.__init__(
             self, name='NativeReverseBinaryImplementation')
 
@@ -494,6 +583,7 @@ class OperatorFinalisation:
     def __init__(self):
         self.waitinglists: \
             dict[int, list[NativeImplementation]] = {}
+                # {thread ident: items to finalise}
 
     def enqueue(self, operator: NativeImplementation):
         ident = threading.current_thread().ident
@@ -520,8 +610,24 @@ def operandclass(cls: type):
     return cls
 
 #
-# Userspace decorators ...
+# Userspace decorators to be used with methods defining the
+# functionality ...
 #
+# Use like this:
+#
+#   class Operand:
+#       @Unary(priops2.negative)
+#       def __neg__(self):
+#           ...
+#
+#       @Binary(priops2.add, mirrorClassA=True)
+#       def __add__(self, other):
+#           ...
+#
+# With code like this in place, calling e.g. :meth:`Operand.__add__`
+# will recurse into :attr:`priops2.add`, and the implementing
+# methods (here, :meth:`__neg__` and :meth:`__add__`) are registered
+# at the respective :class:`Priop` as implementations.
 
 class Unary:
     def __init__(self, priop: Priop):

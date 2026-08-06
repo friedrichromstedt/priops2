@@ -2,6 +2,10 @@ from .core import Priop
 
 
 class RichPriop(Priop):
+    """ A :class:`Priop` with numpy-typical rich extensions.  Not
+    all of these subordinate :class:`Priops` need to be defined in
+    terms of :class:`priops2` implementations. """
+
     def __init__(self, name: str):
         Priop.__init__(self, name=name)
         self.reduce = Priop(name='reduce',
@@ -17,11 +21,19 @@ class RichPriop(Priop):
 
 
 class VendorPriop(RichPriop):
+    """ This :class:`RichPriop` provides a :class:`RichPriop` hook
+    registered at *self* first, before all user-supplied
+    :class:`Operators`.  This :attr:`numpypriophook` remains *empty*
+    until it is populated by the :class:`NumpyPriop` in
+    :mod:`priops2.fornumpy`.  In this way, the numpy ufuncs are
+    called *last*, which is essential, as they can raise exceptions
+    hard to diagnose. """
+
     def __init__(self, name: str):
         RichPriop.__init__(self, name)
 
-        self.numpypriop = RichPriop(name=f"numpy-{name}")
-        self.register(self.numpypriop)
+        self.numpypriophook = RichPriop(name=f"numpy-{name}")
+        self.register(self.numpypriophook)
 
 
 # The user can register his own Implementations here:

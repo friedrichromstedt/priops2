@@ -2,7 +2,6 @@
 
 from typing import Any
 from collections.abc import Callable
-import threading
 import numpy
 from .core import Implementation
 from .vendor import RichPriop, VendorPriop, \
@@ -95,13 +94,18 @@ from .vendor import RichPriop, VendorPriop, \
     trunc as vendortrunc
 from .usenumpy import activation
 
+#
+# Provide :class:`Implementations` based on numpy ufuncs or their
+# rich attributes (like, e.g., :attr:`reduce`) ...
+#
 
 def withbarrier(fn):
     """ This is a decorator for :meth:`Operator.accepts` methods of
     numpy-related :class:`Operators`.
 
-    When the *activation* is not *set*, the corresponding
-    :class:`Operator` won't accept anything.
+    When the *activation* (imported from :mod:`.usenumpy`) is not
+    *set*, the corresponding :class:`Operator` won't accept
+    anything.
 
     When one of the positional arguments features an
     :attr:`__array_ufunc__` attribute which is ``None``, the return
@@ -189,7 +193,7 @@ class UfuncOuterImplementation(Implementation):
 
     @withbarrier
     def accepts(self, *args,
-                dtype=None, out=None, **kwargs):
+                dtype=None, out=None, **kwargs) -> bool:
         if len(args) != 2 or len(kwargs) > 0:
             return False
         return True
@@ -254,6 +258,10 @@ class BinaryUfuncImplementation(Implementation):
 
 
 class UnaryUfuncImplementation(Implementation):
+    """ Different from :class:`BinaryUfuncImplementations`,
+    :class:`UnaryUfuncImplementations` define only the :attr:`at`
+    subordinate :class:`Implementation`. """
+
     def __init__(self, name: str, ufunc: numpy.ufunc):
         Implementation.__init__(self, name=name)
         self.ufunc: numpy.ufunc = ufunc
@@ -262,6 +270,10 @@ class UnaryUfuncImplementation(Implementation):
             at=ufunc.at,
             superordinate=self)
 
+#
+# Unary/Binary Ufunc-based :class:`Implementations` based on all the
+# various numpy ufuncs ...
+#
 
 numpyaddimplementation = \
     BinaryUfuncImplementation(
@@ -526,17 +538,44 @@ numpytruncimplementation = \
     UnaryUfuncImplementation(
         name='trunc', ufunc=numpy.trunc)
 
+#
+# Defining the :mod:`fornumpy`-level :class:`RichPriop` ...
+#
 
 class NumpyPriop(RichPriop):
+    """ The :class:`NumpyPriop` hands over the actual operation to a
+    *vendor priop* provided, and hooks in an numpy ufunc-based
+    :class:`Implementation` at the :attr:`numpypriophook`
+    :class:`RichPriop` of the vendor priop.
+
+    The :attr:`vendorpriop.numpypriop` is *inhibited* when the IP
+    passes through the :class:`NumpyPriop`.  Also, the
+    :class:`NumpyPriop` is *inhibited* when the *vendor*
+    :class:`Priop` checks for readiness or performs a calculation.
+
+    In the :meth:`__array_ufunc__` method of :mod:`priops2`-aware
+    operands, the :class:`NumpyPriops` defined here in
+    :mod:`priops2.fornumpy` should be called.  This call will try
+    all :mod:`priops2` implementations, but will not recurse back to
+    the numpy ufunc under consideration.
+
+    When a :class:`RichPriop` from :mod:`priops2` is called, the
+    corresponding numpy ufunc-based implementation will be tried.
+    The :mod:`priops2`-:class:`RichPriop` *inhibits* the
+    :class:`NumpyPriop`, such that the *vendor priop* is not
+    consulted again when the IP returns to the :class:`NumpyPriop`
+    via :attr:`__array_ufunc__` of an operand. """
+
     def __init__(self, numpyimplementation: Implementation,
                  vendorpriop: VendorPriop):
         RichPriop.__init__(
             self, name=f"ufunc-{numpyimplementation.name}")
 
         self.register(vendorpriop)
-        vendorpriop.numpypriop.register(numpyimplementation)
-        self.inhibits(vendorpriop.numpypriop)
-            # These three calls recurse into the subordinate
+        vendorpriop.numpypriophook.register(numpyimplementation)
+        self.inhibits(vendorpriop.numpypriophook)
+        vendorpriop.inhibits(self)
+            # These four calls recurse into the subordinate
             # :class:`Operators`.
 
 
