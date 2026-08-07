@@ -333,22 +333,23 @@ class Priop(Operator):
     #
 
     def ready(self, *args, **kwargs) -> bool:
-        with self:
-            if self.is_inhibited():
-                return False
+        if self.is_inhibited():
+            return False
 
+        with self:
             for operator in self.operators:
                 if operator.ready(*args, **kwargs):
                     return True
             return False
 
     def calculate(self, *args, **kwargs):
-        with self:
-            if self.is_inhibited():
-                return NotImplemented
+        if self.is_inhibited():
+            return NotImplemented
 
+        with self:
             for operator in self.operators:
                 if operator.ready(*args, **kwargs):
+                    print(f"{self}: Calling {operator}.calculate with {args}")
                     result = operator.calculate(*args, **kwargs)
                     if result is not NotImplemented:
                         return result

@@ -270,6 +270,17 @@ class UnaryUfuncImplementation(Implementation):
             at=ufunc.at,
             superordinate=self)
 
+    @withbarrier
+    def accepts(self, *args,
+                out=None, where=None, casting=None, order=None,
+                dtype=None, subok=None, **kwargs) -> bool:
+        if len(args) != 1 or len(kwargs) > 0:
+            return False
+        return True
+
+    def calculate(self, *args, **kwargs):
+        return self.ufunc(*args, **kwargs)
+
 #
 # Unary/Binary Ufunc-based :class:`Implementations` based on all the
 # various numpy ufuncs ...
@@ -573,9 +584,8 @@ class NumpyPriop(RichPriop):
 
         self.register(vendorpriop)
         vendorpriop.numpypriophook.register(numpyimplementation)
-        self.inhibits(vendorpriop.numpypriophook)
         vendorpriop.inhibits(self)
-            # These four calls recurse into the subordinate
+            # These three calls recurse into the subordinate
             # :class:`Operators`.
 
 

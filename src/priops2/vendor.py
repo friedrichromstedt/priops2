@@ -30,10 +30,12 @@ class VendorPriop(RichPriop):
     hard to diagnose. """
 
     def __init__(self, name: str):
-        RichPriop.__init__(self, name)
+        RichPriop.__init__(self, f"Vendor-{name}")
 
         self.numpypriophook = RichPriop(name=f"numpy-{name}")
         self.register(self.numpypriophook)
+
+        self.numpypriophook.inhibits(self.numpypriophook)
 
 
 # The user can register his own Implementations here:
