@@ -22,10 +22,9 @@ class Operand:
 class SubtractReduce(UnaryImplementation):
     def __init__(self):
         UnaryImplementation.__init__(
-            self, 'subtractreduce', classA=Operand)
-
-    def calculate(self, a: Operand):
-        return 43
+            self, 'subtractreduce',
+            definition=lambda a: 43,
+            classA=Operand)
 
 subtract.reduce.register(SubtractReduce())
 
@@ -36,14 +35,14 @@ subtract.reduce.register(SubtractReduce())
 class MultiplyReduce(UnaryImplementation):
     def __init__(self, superordinate):
         UnaryImplementation.__init__(
-            self, 'reduce', superordinate, classA=Operand)
-
-    def calculate(self, a: Operand):
-        return 44
+            self, 'reduce', definition=lambda a: 44,
+            superordinate=superordinate, classA=Operand)
 
 class RichMultiplyImplementation(Implementation):
     def __init__(self):
-        Implementation.__init__(self, name='multiply')
+        Implementation.__init__(
+            self, name='multiply',
+            definition=lambda a, b: -1)
 
         self.reduce = MultiplyReduce(superordinate=self)
 

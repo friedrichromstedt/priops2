@@ -111,14 +111,14 @@ def withbarrier(fn):
     :attr:`__array_ufunc__` attribute which is ``None``, the return
     value will also be ``False``. """
 
-    def decorated(*args, **kwargs):
+    def decorated(self, *args, **kwargs):
         if not activation.is_set():
             return False
         for arg in args:
             if hasattr(arg, '__array_ufunc__') and \
                     arg.__array_ufunc__ is None:
                 return False
-        return fn(*args, **kwargs)
+        return fn(self, *args, **kwargs)
 
     return decorated
 
@@ -128,8 +128,8 @@ class UfuncReduceImplementation(Implementation):
                  reduce: Callable[[Any], Any],
                  superordinate: BinaryUfuncImplementation):
         Implementation.__init__(self, name='reduce',
+                                definition=reduce,
                                 superordinate=superordinate)
-        self.reduce = reduce
 
     @withbarrier
     def accepts(self, *args,
@@ -140,17 +140,14 @@ class UfuncReduceImplementation(Implementation):
             return False
         return True
 
-    def calculate(self, *args, **kwargs):
-        return self.reduce(*args, **kwargs)
-
 
 class UfuncAccumulateImplementation(Implementation):
     def __init__(self,
                  accumulate: Callable[[Any], Any],
                  superordinate: BinaryUfuncImplementation):
         Implementation.__init__(self, name='accumulate',
+                                definition=accumulate,
                                 superordinate=superordinate)
-        self.accumulate = accumulate
 
     @withbarrier
     def accepts(self, *args,
@@ -159,17 +156,14 @@ class UfuncAccumulateImplementation(Implementation):
             return False
         return True
 
-    def calculate(self, *args, **kwargs):
-        return self.accumulate(*args, **kwargs)
-
 
 class UfuncReduceatImplementation(Implementation):
     def __init__(self,
                  reduceat: Callable[[Any, Any], Any],
                  superordinate: BinaryUfuncImplementation):
         Implementation.__init__(self, name='reduceat',
+                                definition=reduceat,
                                 superordinate=superordinate)
-        self.reduceat = reduceat
 
     @withbarrier
     def accepts(self, *args,
@@ -179,17 +173,14 @@ class UfuncReduceatImplementation(Implementation):
             return False
         return True
 
-    def calculate(self, *args, **kwargs):
-        return self.reduceat(*args, **kwargs)
-
 
 class UfuncOuterImplementation(Implementation):
     def __init__(self,
                  outer: Callable[[Any, Any], Any],
                  superordinate: BinaryUfuncImplementation):
-        Implementation.__init__(self, name='reduceat',
+        Implementation.__init__(self, name='outer',
+                                definition=outer,
                                 superordinate=superordinate)
-        self.outer = outer
 
     @withbarrier
     def accepts(self, *args,
@@ -197,9 +188,6 @@ class UfuncOuterImplementation(Implementation):
         if len(args) != 2 or len(kwargs) > 0:
             return False
         return True
-
-    def calculate(self, *args, **kwargs):
-        return self.outer(*args, **kwargs)
 
 
 class UfuncAtImplementation(Implementation):
@@ -209,8 +197,8 @@ class UfuncAtImplementation(Implementation):
                  superordinate: BinaryUfuncImplementation |
                                 UnaryUfuncImplementation):
         Implementation.__init__(self, name='at',
+                                definition=at,
                                 superordinate=superordinate)
-        self.at = at
 
     @withbarrier
     def accepts(self, *args, **kwargs) -> bool:
@@ -220,15 +208,12 @@ class UfuncAtImplementation(Implementation):
             return False
         return True
 
-    def calculate(self, *args):
-        return self.at(*args)
-
 
 class BinaryUfuncImplementation(Implementation):
-    def __init__(self, name: str, ufunc: numpy.ufunc):
-        Implementation.__init__(self, name=name)
-        self.ufunc: numpy.ufunc = ufunc
-
+    def __init__(self, ufunc: numpy.ufunc):
+        Implementation.__init__(
+            self, name=f"<{ufunc} Binary Ufunc Implementation>",
+            definition=ufunc)
         self.reduce = UfuncReduceImplementation(
             reduce=ufunc.reduce,
             superordinate=self)
@@ -253,19 +238,16 @@ class BinaryUfuncImplementation(Implementation):
             return False
         return True
 
-    def calculate(self, *args, **kwargs):
-        return self.ufunc(*args, **kwargs)
-
 
 class UnaryUfuncImplementation(Implementation):
     """ Different from :class:`BinaryUfuncImplementations`,
     :class:`UnaryUfuncImplementations` define only the :attr:`at`
     subordinate :class:`Implementation`. """
 
-    def __init__(self, name: str, ufunc: numpy.ufunc):
-        Implementation.__init__(self, name=name)
-        self.ufunc: numpy.ufunc = ufunc
-
+    def __init__(self, ufunc: numpy.ufunc):
+        Implementation.__init__(
+            self, name=f"<{ufunc} Unary Ufunc Implementation>",
+            definition=ufunc)
         self.at = UfuncAtImplementation(
             at=ufunc.at,
             superordinate=self)
@@ -278,276 +260,189 @@ class UnaryUfuncImplementation(Implementation):
             return False
         return True
 
-    def calculate(self, *args, **kwargs):
-        return self.ufunc(*args, **kwargs)
-
 #
 # Unary/Binary Ufunc-based :class:`Implementations` based on all the
 # various numpy ufuncs ...
 #
 
 numpyaddimplementation = \
-    BinaryUfuncImplementation(
-        name='add', ufunc=numpy.add)
+    BinaryUfuncImplementation(ufunc=numpy.add)
 numpysubtractimplementation = \
-    BinaryUfuncImplementation(
-        name='subtract', ufunc=numpy.subtract)
+    BinaryUfuncImplementation(ufunc=numpy.subtract)
 numpymultiplyimplementation = \
-    BinaryUfuncImplementation(
-        name='multiply', ufunc=numpy.multiply)
+    BinaryUfuncImplementation(ufunc=numpy.multiply)
 numpymatmulimplementation = \
-    BinaryUfuncImplementation(
-        name='matmul', ufunc=numpy.matmul)
+    BinaryUfuncImplementation(ufunc=numpy.matmul)
 numpydivideimplementation = \
-    BinaryUfuncImplementation(
-        name='divide', ufunc=numpy.divide)
+    BinaryUfuncImplementation(ufunc=numpy.divide)
 numpylogaddexpimplementation = \
-    BinaryUfuncImplementation(
-        name='logaddexp', ufunc=numpy.logaddexp)
+    BinaryUfuncImplementation(ufunc=numpy.logaddexp)
 numpylogaddexp2implementation = \
-    BinaryUfuncImplementation(
-        name='logaddexp2', ufunc=numpy.logaddexp)
+    BinaryUfuncImplementation(ufunc=numpy.logaddexp)
 numpytruedivideimplementation = \
-    BinaryUfuncImplementation(
-        name='true_divide', ufunc=numpy.true_divide)
+    BinaryUfuncImplementation(ufunc=numpy.true_divide)
 numpyfloordivideimplementation = \
-    BinaryUfuncImplementation(
-        name='floor_divide', ufunc=numpy.floor_divide)
+    BinaryUfuncImplementation(ufunc=numpy.floor_divide)
 numpynegativeimplementation = \
-    UnaryUfuncImplementation(
-        name='negative', ufunc=numpy.negative)
+    UnaryUfuncImplementation(ufunc=numpy.negative)
 numpypositiveimplementation = \
-    UnaryUfuncImplementation(
-        name='positive', ufunc=numpy.positive)
+    UnaryUfuncImplementation(ufunc=numpy.positive)
 numpypowerimplementation = \
-    BinaryUfuncImplementation(
-        name='power', ufunc=numpy.power)
+    BinaryUfuncImplementation(ufunc=numpy.power)
 numpyfloatpowerimplementation = \
-    BinaryUfuncImplementation(
-        name='float_power', ufunc=numpy.float_power)
+    BinaryUfuncImplementation(ufunc=numpy.float_power)
 numpyremainderimplementation = \
-    BinaryUfuncImplementation(
-        name='remainder', ufunc=numpy.remainder)
+    BinaryUfuncImplementation(ufunc=numpy.remainder)
 numpymodimplementation = numpyremainderimplementation
 numpyfmodimplementation = \
-    BinaryUfuncImplementation(
-        name='fmod', ufunc=numpy.fmod)
+    BinaryUfuncImplementation(numpy.fmod)
 numpydivmodimplementation = \
-    BinaryUfuncImplementation(
-        name='divmod', ufunc=numpy.divmod)
+    BinaryUfuncImplementation(ufunc=numpy.divmod)
 numpyabsoluteimplementation = \
-    UnaryUfuncImplementation(
-        name='absolute', ufunc=numpy.absolute)
+    UnaryUfuncImplementation(ufunc=numpy.absolute)
 numpyfabsimplementation = \
-    UnaryUfuncImplementation(
-        name='fabs', ufunc=numpy.fabs)
+    UnaryUfuncImplementation(ufunc=numpy.fabs)
 numpyrintimplementation = \
-    UnaryUfuncImplementation(
-        name='rint', ufunc=numpy.rint)
+    UnaryUfuncImplementation(ufunc=numpy.rint)
 numpysignimplementation = \
-    UnaryUfuncImplementation(
-        name='sign', ufunc=numpy.sign)
+    UnaryUfuncImplementation(ufunc=numpy.sign)
 numpyheavisideimplementation = \
-    BinaryUfuncImplementation(
-        name='heaviside', ufunc=numpy.heaviside)
+    BinaryUfuncImplementation(ufunc=numpy.heaviside)
 numpyconjugateimplementation = \
-    UnaryUfuncImplementation(
-        name='conjugate', ufunc=numpy.conjugate)
+    UnaryUfuncImplementation(ufunc=numpy.conjugate)
 numpyconjimplementation = numpyconjugateimplementation
 numpyexpimplementation = \
-    UnaryUfuncImplementation(
-        name='exp', ufunc=numpy.exp)
+    UnaryUfuncImplementation(ufunc=numpy.exp)
 numpyexp2implementation = \
-    UnaryUfuncImplementation(
-        name='exp2', ufunc=numpy.exp2)
+    UnaryUfuncImplementation(ufunc=numpy.exp2)
 numpylogimplementation = \
-    UnaryUfuncImplementation(
-        name='log', ufunc=numpy.log)
+    UnaryUfuncImplementation(ufunc=numpy.log)
 numpylog2implementation = \
-    UnaryUfuncImplementation(
-        name='log2', ufunc=numpy.log2)
+    UnaryUfuncImplementation(ufunc=numpy.log2)
 numpylog10implementation = \
-    UnaryUfuncImplementation(
-        name='log10', ufunc=numpy.log10)
+    UnaryUfuncImplementation(ufunc=numpy.log10)
 numpyexpm1implementation = \
-    UnaryUfuncImplementation(
-        name='expm1', ufunc=numpy.expm1)
+    UnaryUfuncImplementation(ufunc=numpy.expm1)
 numpysqrtimplementation = \
-    UnaryUfuncImplementation(
-        name='sqrt', ufunc=numpy.sqrt)
+    UnaryUfuncImplementation(ufunc=numpy.sqrt)
 numpysquareimplementation = \
-    UnaryUfuncImplementation(
-        name='square', ufunc=numpy.square)
+    UnaryUfuncImplementation(ufunc=numpy.square)
 numpycbrtimplementation = \
-    UnaryUfuncImplementation(
-        name='cbrt', ufunc=numpy.cbrt)
+    UnaryUfuncImplementation(ufunc=numpy.cbrt)
 numpyreciprocalimplementation = \
-    UnaryUfuncImplementation(
-        name='reciprocal', ufunc=numpy.reciprocal)
+    UnaryUfuncImplementation(ufunc=numpy.reciprocal)
 numpygcdimplementation = \
-    BinaryUfuncImplementation(
-        name='gcd', ufunc=numpy.gcd)
+    BinaryUfuncImplementation(ufunc=numpy.gcd)
 numpylcmimplementation = \
-    BinaryUfuncImplementation(
-        name='lcm', ufunc=numpy.lcm)
+    BinaryUfuncImplementation(ufunc=numpy.lcm)
 
 numpysinimplementation = \
-    UnaryUfuncImplementation(
-        name='sin', ufunc=numpy.sin)
+    UnaryUfuncImplementation(ufunc=numpy.sin)
 numpycosimplementation = \
-    UnaryUfuncImplementation(
-        name='cos', ufunc=numpy.cos)
+    UnaryUfuncImplementation(ufunc=numpy.cos)
 numpytanimplementation = \
-    UnaryUfuncImplementation(
-        name='tan', ufunc=numpy.tan)
+    UnaryUfuncImplementation(ufunc=numpy.tan)
 numpyarcsinimplementation = \
-    UnaryUfuncImplementation(
-        name='arcsin', ufunc=numpy.arcsin)
+    UnaryUfuncImplementation(ufunc=numpy.arcsin)
 numpyarccosimplementation = \
-    UnaryUfuncImplementation(
-        name='arccos', ufunc=numpy.arccos)
+    UnaryUfuncImplementation(ufunc=numpy.arccos)
 numpyarctanimplementation = \
-    UnaryUfuncImplementation(
-        name='arctan', ufunc=numpy.arctan)
+    UnaryUfuncImplementation(ufunc=numpy.arctan)
 numpyarctan2implementation = \
-    BinaryUfuncImplementation(
-        name='arctan2', ufunc=numpy.arctan2)
+    BinaryUfuncImplementation(ufunc=numpy.arctan2)
 numpyhypotimplementation = \
-    BinaryUfuncImplementation(
-        name='hypot', ufunc=numpy.hypot)
+    BinaryUfuncImplementation(ufunc=numpy.hypot)
 numpysinhimplementation = \
-    UnaryUfuncImplementation(
-        name='sinh', ufunc=numpy.sinh)
+    UnaryUfuncImplementation(ufunc=numpy.sinh)
 numpycoshimplementation = \
-    UnaryUfuncImplementation(
-        name='cosh', ufunc=numpy.cosh)
+    UnaryUfuncImplementation(ufunc=numpy.cosh)
 numpytanhimplementation = \
-    UnaryUfuncImplementation(
-        name='tanh', ufunc=numpy.tanh)
+    UnaryUfuncImplementation(ufunc=numpy.tanh)
 numpyarcsinhimplementation = \
-    UnaryUfuncImplementation(
-        name='arcsinh', ufunc=numpy.arcsinh)
+    UnaryUfuncImplementation(ufunc=numpy.arcsinh)
 numpyarccoshimplementation = \
-    UnaryUfuncImplementation(
-        name='arccosh', ufunc=numpy.arccosh)
+    UnaryUfuncImplementation(ufunc=numpy.arccosh)
 numpyarctanhimplementation = \
-    UnaryUfuncImplementation(
-        name='arctanh', ufunc=numpy.arctanh)
+    UnaryUfuncImplementation(ufunc=numpy.arctanh)
 numpydeg2radimplementation = \
-    UnaryUfuncImplementation(
-        name='deg2rad', ufunc=numpy.deg2rad)
+    UnaryUfuncImplementation(ufunc=numpy.deg2rad)
 numpyrad2degimplementation = \
-    UnaryUfuncImplementation(
-        name='rad2deg', ufunc=numpy.rad2deg)
+    UnaryUfuncImplementation(ufunc=numpy.rad2deg)
 numpyradiansimplementation = \
     numpydeg2radimplementation
 numpydegreesimplementation = \
     numpyrad2degimplementation
 
 numpybitwiseandimplementation = \
-    BinaryUfuncImplementation(
-        name='bitwise_and', ufunc=numpy.bitwise_and)
+    BinaryUfuncImplementation(ufunc=numpy.bitwise_and)
 numpybitwiseorimplementation = \
-    BinaryUfuncImplementation(
-        name='bitwise_or', ufunc=numpy.bitwise_or)
+    BinaryUfuncImplementation(ufunc=numpy.bitwise_or)
 numpybitwisexorimplementation = \
-    BinaryUfuncImplementation(
-        name='bitwise_xor', ufunc=numpy.bitwise_xor)
+    BinaryUfuncImplementation(ufunc=numpy.bitwise_xor)
 numpyinvertimplementation = \
-    UnaryUfuncImplementation(
-        name='invert', ufunc=numpy.invert)
+    UnaryUfuncImplementation(ufunc=numpy.invert)
 numpyleftshiftimplementation = \
-    BinaryUfuncImplementation(
-        name='left_shift', ufunc=numpy.left_shift)
+    BinaryUfuncImplementation(ufunc=numpy.left_shift)
 numpyrightshiftimplementation = \
-    BinaryUfuncImplementation(
-        name='right_shift', ufunc=numpy.right_shift)
+    BinaryUfuncImplementation(ufunc=numpy.right_shift)
 
 numpygreaterimplementation = \
-    BinaryUfuncImplementation(
-        name='greater', ufunc=numpy.greater)
+    BinaryUfuncImplementation(ufunc=numpy.greater)
 numpygreaterequalimplementation = \
-    BinaryUfuncImplementation(
-        name='greater_equal', ufunc=numpy.greater_equal)
+    BinaryUfuncImplementation(ufunc=numpy.greater_equal)
 numpylessimplementation = \
-    BinaryUfuncImplementation(
-        name='less', ufunc=numpy.less)
+    BinaryUfuncImplementation(ufunc=numpy.less)
 numpylessequalimplementation = \
-    BinaryUfuncImplementation(
-        name='less_equal', ufunc=numpy.less_equal)
+    BinaryUfuncImplementation(ufunc=numpy.less_equal)
 numpyequalimplementation = \
-    BinaryUfuncImplementation(
-        name='equal', ufunc=numpy.equal)
+    BinaryUfuncImplementation(ufunc=numpy.equal)
 numpynotequalimplementation = \
-    BinaryUfuncImplementation(
-        name='not_equal', ufunc=numpy.not_equal)
+    BinaryUfuncImplementation(ufunc=numpy.not_equal)
 numpylogicalandimplementation = \
-    BinaryUfuncImplementation(
-        name='logical_and', ufunc=numpy.logical_and)
+    BinaryUfuncImplementation(ufunc=numpy.logical_and)
 numpylogicalorimplementation = \
-    BinaryUfuncImplementation(
-        name='logical_or', ufunc=numpy.logical_or)
+    BinaryUfuncImplementation(ufunc=numpy.logical_or)
 numpylogicalxorimplementation = \
-    BinaryUfuncImplementation(
-        name='logical_xor', ufunc=numpy.logical_xor)
+    BinaryUfuncImplementation(ufunc=numpy.logical_xor)
 numpylogicalnotimplementation = \
-    UnaryUfuncImplementation(
-        name='logical_not', ufunc=numpy.logical_not)
+    UnaryUfuncImplementation(ufunc=numpy.logical_not)
 numpymaximumimplementation = \
-    BinaryUfuncImplementation(
-        name='maximum', ufunc=numpy.maximum)
+    BinaryUfuncImplementation(ufunc=numpy.maximum)
 numpyminimumimplementation = \
-    BinaryUfuncImplementation(
-        name='minimum', ufunc=numpy.minimum)
+    BinaryUfuncImplementation(ufunc=numpy.minimum)
 numpyfmaximplementation = \
-    BinaryUfuncImplementation(
-        name='fmax', ufunc=numpy.fmax)
+    BinaryUfuncImplementation(ufunc=numpy.fmax)
 numpyfminimplementation = \
-    BinaryUfuncImplementation(
-        name='fmin', ufunc=numpy.fmin)
+    BinaryUfuncImplementation(ufunc=numpy.fmin)
 
 numpyisfiniteimplementation = \
-    UnaryUfuncImplementation(
-        name='isfinite', ufunc=numpy.isfinite)
+    UnaryUfuncImplementation(ufunc=numpy.isfinite)
 numpyisinfimplementation = \
-    UnaryUfuncImplementation(
-        name='isinf', ufunc=numpy.isinf)
+    UnaryUfuncImplementation(ufunc=numpy.isinf)
 numpyisnanimplementation = \
-    UnaryUfuncImplementation(
-        name='isnan', ufunc=numpy.isnan)
+    UnaryUfuncImplementation(ufunc=numpy.isnan)
 numpyisnatimplementation = \
-    UnaryUfuncImplementation(
-        name='isnat', ufunc=numpy.isnat)
+    UnaryUfuncImplementation(ufunc=numpy.isnat)
 numpysignbitimplementation = \
-    UnaryUfuncImplementation(
-        name='signbit', ufunc=numpy.signbit)
+    UnaryUfuncImplementation(ufunc=numpy.signbit)
 numpycopysignimplementation = \
-    BinaryUfuncImplementation(
-        name='copysign', ufunc=numpy.copysign)
+    BinaryUfuncImplementation(ufunc=numpy.copysign)
 numpynextafterimplementation = \
-    BinaryUfuncImplementation(
-        name='nextafter', ufunc=numpy.nextafter)
+    BinaryUfuncImplementation(ufunc=numpy.nextafter)
 numpyspacingimplementation = \
-    UnaryUfuncImplementation(
-        name='spacing', ufunc=numpy.spacing)
+    UnaryUfuncImplementation(ufunc=numpy.spacing)
 numpymodfimplementation = \
-    UnaryUfuncImplementation(
-        name='modf', ufunc=numpy.modf)
+    UnaryUfuncImplementation(ufunc=numpy.modf)
 numpyldexpimplementation = \
-    BinaryUfuncImplementation(
-        name='ldexp', ufunc=numpy.ldexp)
+    BinaryUfuncImplementation(ufunc=numpy.ldexp)
 numpyfrexpimplementation = \
-    UnaryUfuncImplementation(
-        name='frexp', ufunc=numpy.frexp)
+    UnaryUfuncImplementation(ufunc=numpy.frexp)
 numpyfloorimplementation = \
-    UnaryUfuncImplementation(
-        name='floor', ufunc=numpy.floor)
+    UnaryUfuncImplementation(ufunc=numpy.floor)
 numpyceilimplementation = \
-    UnaryUfuncImplementation(
-        name='ceil', ufunc=numpy.ceil)
+    UnaryUfuncImplementation(ufunc=numpy.ceil)
 numpytruncimplementation = \
-    UnaryUfuncImplementation(
-        name='trunc', ufunc=numpy.trunc)
+    UnaryUfuncImplementation(ufunc=numpy.trunc)
 
 #
 # Defining the :mod:`fornumpy`-level :class:`RichPriop` ...
@@ -580,11 +475,11 @@ class NumpyPriop(RichPriop):
     def __init__(self, numpyimplementation: Implementation,
                  vendorpriop: VendorPriop):
         RichPriop.__init__(
-            self, name=f"ufunc-{numpyimplementation.name}")
+            self, name=f"{numpyimplementation.name} Numpy Priop")
 
         self.register(vendorpriop)
         vendorpriop.numpypriophook.register(numpyimplementation)
-        vendorpriop.inhibits(self)
+        #vendorpriop.inhibits(self)
             # These three calls recurse into the subordinate
             # :class:`Operators`.
 

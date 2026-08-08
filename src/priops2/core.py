@@ -4,55 +4,81 @@ from __future__ import annotations
 from typing import Self, Any
 from collections.abc import Callable
 import threading
+from flopa.sessions import Session, Participant
 
 #
 # Threadsafe inhibition of objects.  :class:`Inhibitable` only
 # provides the state management, not the semantics.
 #
 
-class Inhibitable:
-    """ An :class:`Inhibitable` maintains a per-thread *level of
-    inhibition*.  On calling its :meth:`inhibit`, the counter is
-    incremented, when calling :meth:`permit` it is decremented.  On
-    inhibition, the counter for the calling thread defaults to 0.
-    When the counter reaches null on permit, it is removed.
+# class Inhibitable:
+#     """ An :class:`Inhibitable` maintains a per-thread *level of
+#     inhibition*.  On calling its :meth:`inhibit`, the counter is
+#     incremented, when calling :meth:`permit` it is decremented.  On
+#     inhibition, the counter for the calling thread defaults to 0.
+#     When the counter reaches null on permit, it is removed.
 
-    The :class:`Inhibitable` is considered *inhibited* for a thread
-    (:meth:`is_inhibited`) when the thread counter exists (so it is
-    not null). """
+#     The :class:`Inhibitable` is considered *inhibited* for a thread
+#     (:meth:`is_inhibited`) when the thread counter exists (so it is
+#     not null). """
 
+#     def __init__(self):
+#         self.inhibition: dict[int, int] = {}
+#             # {thread ID: inhibition level}
+
+#     def inhibit(self):
+#         ident = threading.current_thread().ident
+#         assert ident is not None
+
+#         self.inhibition.setdefault(ident, 0)
+#         self.inhibition[ident] += 1
+
+#     def permit(self):
+#         ident = threading.current_thread().ident
+#         assert ident is not None
+
+#         self.inhibition[ident] -= 1
+#         if self.inhibition[ident] == 0:
+#             del self.inhibition[ident]
+
+#     def is_inhibited(self):
+#         ident = threading.current_thread().ident
+#         assert ident is not None
+
+#         if ident in self.inhibition.keys():
+#             return True
+#         return False
+
+
+class Venture(Participant["Venture"]):
     def __init__(self):
-        self.inhibition: dict[int, int] = {}
-            # {thread ID: inhibition level}
+        Participant.__init__(self, session=venturesession)
 
-    def inhibit(self):
-        ident = threading.current_thread().ident
-        assert ident is not None
+        self.collaborators = []
 
-        self.inhibition.setdefault(ident, 0)
-        self.inhibition[ident] += 1
+    def __contains__(self, collaborator):
+        return collaborator in self.collaborators
 
-    def permit(self):
-        ident = threading.current_thread().ident
-        assert ident is not None
+    def collaborate(self, collaborator):
+        self.collaborators.append(collaborator)
 
-        self.inhibition[ident] -= 1
-        if self.inhibition[ident] == 0:
-            del self.inhibition[ident]
 
-    def is_inhibited(self):
-        ident = threading.current_thread().ident
-        assert ident is not None
+venturesession: Session[Venture] = Session()
 
-        if ident in self.inhibition.keys():
-            return True
-        return False
+def respectventure(fn):
+    def decorated(self, *args, **kwargs):
+        venture = venturesession.get_dominant_participant()
+        if self not in venture:
+            venture.collaborate(self)
+            return fn(self, *args, **kwargs)
+
+    return decorated
 
 #
 # Operator and Priop definition ...
 #
 
-class Operator(Inhibitable):
+class Operator:
     """ An :class:`Operator` is an object with a *name*, which can
     be asked to carry out a certain operation.  Two ways for this
     are declared:
@@ -86,7 +112,7 @@ class Operator(Inhibitable):
 
     def __init__(self, name: str,
                  superordinate: Operator | None = None):
-        Inhibitable.__init__(self)
+        #Inhibitable.__init__(self)
 
         self.name: str = name
         if superordinate is None:
@@ -124,16 +150,19 @@ class Operator(Inhibitable):
 
     # Protocol components ...
 
-    def ready(self, *args, **kwargs) -> bool:
-        """ Returns whether this :class:`Operator` is *ready* to
-        *calculate* a result from the given *args* and *kwargs*. """
-
+    @respectventure
+    def responsible(self, *args, **kwargs) -> Callable | None:
         raise NotImplementedError("Purely virtual method called")
 
     def calculate(self, *args, **kwargs):
         """ Performs an actual calculation. """
 
-        raise NotImplementedError("Purely virtual method called")
+        with Venture():
+            responsible = self.responsible(*args, **kwargs)
+
+            if responsible is None:
+                return NotImplemented
+            return responsible(*args, **kwargs)
 
     # Use of the protocol components ...
 
@@ -147,15 +176,10 @@ class Operator(Inhibitable):
             :class:`TypeError` is raised, otherwise the result is
             returned. """
 
-        if not self.ready(*args, **kwargs):
-            raise TypeError(
-                f"'{self.description}': Not ready for operands")
-
         result = self.calculate(*args, **kwargs)
         if result is NotImplemented:
             raise TypeError(
-                f"'{self.description}': Not implemented for the "
-                "given operands")
+                f"'{self.description}': Not implemented")
         return result
 
     def implement(self, *args, **kwargs):
@@ -169,16 +193,19 @@ class Operator(Inhibitable):
         Notice that the *calculation* can result in
         ``NotImplemented`` as well. """
 
-        if not self.ready(*args, **kwargs):
-            return NotImplemented
         return self.calculate(*args, **kwargs)
-            # This includes the ``NotImplemented`` return value.
 
 
 class Implementation(Operator):
     """ :class:`Implementations` define their *readiness* based on
     whether they are *inhibited* and based on an
     :class:`Implementation`-specific :meth:`accepts`. """
+
+    def __init__(self, name: str, definition: Callable,
+                 superordinate: Operator | None = None):
+        Operator.__init__(self, name=name,
+                          superordinate=superordinate)
+        self.definition = definition
 
     def __repr__(self):
         return f"<'{self.description}' Implementation>"
@@ -193,19 +220,15 @@ class Implementation(Operator):
 
         return True
 
-    def ready(self, *args, **kwargs):
-        """ An :class:`Implementation` is *ready* for the arguments,
-        when it is *not inhibited*, and can *accept* the arguments.
-        """
-        if self.is_inhibited():
-            return False
-        return self.accepts(*args, **kwargs)
-
-    # :meth:`calculate` remains unimplemented.
+    @respectventure
+    def responsible(self, *args, **kwargs):
+        if self.accepts(*args, **kwargs):
+            return self.definition
 
 
 class UnaryImplementation(Implementation):
     def __init__(self, name: str,
+                 definition: Callable[[Any], Any],
                  superordinate: Operator | None = None, *,
                  classA: type | None = None,
                  classesA: tuple[type, ...] | None = None):
@@ -214,7 +237,7 @@ class UnaryImplementation(Implementation):
         *tuple* of classes can be handed over by *classesA*.
         *classA* overrides *classesA*."""
 
-        Implementation.__init__(self, name,
+        Implementation.__init__(self, name, definition=definition,
                                 superordinate=superordinate)
 
         if classA is not None:
@@ -236,12 +259,13 @@ class UnaryImplementation(Implementation):
 
 class BinaryImplementation(Implementation):
     def __init__(self, name: str,
+                 definition: Callable[[Any, Any], Any],
                  superordinate: Operator | None = None, *,
                  classA: type | None = None,
                  classesA: tuple[type, ...] | None = None,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None):
-        Implementation.__init__(self, name,
+        Implementation.__init__(self, name, definition=definition,
                                 superordinate=superordinate)
 
         if classA is not None:
@@ -287,7 +311,7 @@ class Priop(Operator):
                  superordinate: Operator | None = None):
         Operator.__init__(self, name, superordinate)
         self.operators: list[Operator] = []
-        self.inhibited_operators: list[Operator] = []
+        #self.inhibited_operators: list[Operator] = []
 
     def __repr__(self):
         return f"<'{self.description}' Priop>"
@@ -309,51 +333,59 @@ class Priop(Operator):
     # Inhibition ...
     #
 
-    def inhibits(self, operator: Operator):
-        self.inhibited_operators.append(operator)
+    # def inhibits(self, operator: Operator):
+    #     self.inhibited_operators.append(operator)
 
-        for subordinate in self.subordinates:
-            suboperator: Operator | None = \
-                operator.find_subordinate(subordinate.name)
-            if suboperator is not None:
-                subordinate.inhibits(suboperator)
+    #     for subordinate in self.subordinates:
+    #         suboperator: Operator | None = \
+    #             operator.find_subordinate(subordinate.name)
+    #         if suboperator is not None:
+    #             subordinate.inhibits(suboperator)
 
-    def __enter__(self):
-        for inhibited in self.inhibited_operators:
-            inhibited.inhibit()
-        return self
+    # def __enter__(self):
+    #     for inhibited in self.inhibited_operators:
+    #         inhibited.inhibit()
+    #     return self
 
-    def __exit__(self, exc_type, exc_value, traceback):
-        for inhibited in self.inhibited_operators:
-            inhibited.permit()
+    # def __exit__(self, exc_type, exc_value, traceback):
+    #     for inhibited in self.inhibited_operators:
+    #         inhibited.permit()
 
     #
     # Implementation of the calculation framework protocol
     # components ...
     #
 
-    def ready(self, *args, **kwargs) -> bool:
-        if self.is_inhibited():
-            return False
+    # def ready(self, *args, **kwargs) -> bool:
+    #     if self.is_inhibited():
+    #         return False
 
-        with self:
-            for operator in self.operators:
-                if operator.ready(*args, **kwargs):
-                    return True
-            return False
+    #     with self:
+    #         for operator in self.operators:
+    #             if operator.ready(*args, **kwargs):
+    #                 return True
+    #         return False
 
-    def calculate(self, *args, **kwargs):
-        if self.is_inhibited():
-            return NotImplemented
+    # def calculate(self, *args, **kwargs):
+    #     if self.is_inhibited():
+    #         return NotImplemented
 
-        with self:
-            for operator in self.operators:
-                if operator.ready(*args, **kwargs):
-                    print(f"{self}: Calling {operator}.calculate with {args}")
-                    result = operator.calculate(*args, **kwargs)
-                    if result is not NotImplemented:
-                        return result
-            return NotImplemented
+    #     with self:
+    #         for operator in self.operators:
+    #             if operator.ready(*args, **kwargs):
+    #                 print(f"{self}: Calling {operator}.calculate with {args}")
+    #                 result = operator.calculate(*args, **kwargs)
+    #                 if result is not NotImplemented:
+    #                     return result
+    #         return NotImplemented
+
+    @respectventure
+    def responsible(self, *args, **kwargs) -> Callable | None:
+        for operator in self.operators:
+            responsible: Callable | None = \
+                operator.responsible(*args, **kwargs)
+            if responsible is not None:
+                return responsible
 
 #
 # Composers for calling a :meth:`Priop.implement` method ...
@@ -454,11 +486,12 @@ class NativeUnaryImplementation(Implementation):
     """ An :class:`Operator` which is defined by the functionality
     of a specific callable taking one single argument. """
 
-    def __init__(self, callable: Callable[[Any], Any]):
+    def __init__(self, definition: Callable[[Any], Any]):
         Implementation.__init__(
-            self, name='NativeUnaryImplementation')
+            self,
+            name=f"<{definition} Native Unary Implementation",
+            definition=definition)
 
-        self.callable: Callable[[Any], Any] = callable
         self.cls: type | tuple[()] = ()
 
     def accepts(self, *args, **kwargs):
@@ -471,11 +504,8 @@ class NativeUnaryImplementation(Implementation):
     def finalise(self, cls: type):
         self.cls = cls
 
-    def calculate(self, a):
-        return self.callable(a)
-
 class NativeBinaryImplementation(Implementation):
-    def __init__(self, callable: Callable[[Any, Any], Any], *,
+    def __init__(self, definition: Callable[[Any, Any], Any], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
@@ -484,7 +514,9 @@ class NativeBinaryImplementation(Implementation):
         *classB* and *classesB*. """
 
         Implementation.__init__(
-            self, name='NativeBinaryImplementation')
+            self,
+            name=f"<{definition} Native Binary Implementation>",
+            definition=definition)
 
         if classB is not None:
             classesB = (classB,)
@@ -493,7 +525,6 @@ class NativeBinaryImplementation(Implementation):
         if mirrorClassA is None:
             mirrorClassA = False
 
-        self.callable: Callable[[Any, Any], Any] = callable
         self.classA: type | tuple[()] = ()
         self.classesB: tuple[type, ...] | tuple[()] = classesB
         self.mirrorClassA: bool = mirrorClassA
@@ -517,11 +548,8 @@ class NativeBinaryImplementation(Implementation):
 
         return False
 
-    def calculate(self, a, b):
-        return self.callable(a, b)
-
 class NativeReverseBinaryImplementation(Implementation):
-    def __init__(self, callable: Callable[[Any, Any], Any], *,
+    def __init__(self, definition: Callable[[Any, Any], Any], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
@@ -535,7 +563,10 @@ class NativeReverseBinaryImplementation(Implementation):
         :meth:`accepts` and :meth:`calculate`. """
 
         Implementation.__init__(
-            self, name='NativeReverseBinaryImplementation')
+            self,
+            name=(f"<{definition} Native Reverse-Binary "
+                  "Implementation>"),
+            definition=lambda a, b: definition(b, a))
 
         if classB is not None:
             classesB = (classB,)
@@ -544,7 +575,6 @@ class NativeReverseBinaryImplementation(Implementation):
         if mirrorClassA is None:
             mirrorClassA = False
 
-        self.callable: Callable[[Any, Any], Any] = callable
         self.classA: type | tuple[()] = ()
         self.classesB: tuple[type, ...] | tuple[()] = classesB
         self.mirrorClassA: bool = mirrorClassA
@@ -567,9 +597,6 @@ class NativeReverseBinaryImplementation(Implementation):
             return True
 
         return False
-
-    def calculate(self, a, b):
-        return self.callable(b, a)
 
 #
 # Operator finalisation ...
@@ -635,7 +662,7 @@ class Unary:
         self.priop = priop
 
     def __call__(self, method: Callable[[Any], Any]):
-        operator = NativeUnaryImplementation(callable=method)
+        operator = NativeUnaryImplementation(definition=method)
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
         return UnaryPriopCombinator(priop=self.priop)
@@ -652,7 +679,7 @@ class Binary:
 
     def __call__(self, method: Callable[[Any, Any], Any]):
         operator = NativeBinaryImplementation(
-            method,
+            definition=method,
             classB=self.classB, classesB=self.classesB,
             mirrorClassA=self.mirrorClassA)
         self.priop.register(operator)
@@ -671,7 +698,7 @@ class ReverseBinary:
 
     def __call__(self, method: Callable[[Any, Any], Any]):
         operator = NativeReverseBinaryImplementation(
-            method,
+            definition=method,
             classB=self.classB, classesB=self.classesB,
             mirrorClassA=self.mirrorClassA)
         self.priop.register(operator)

@@ -5,31 +5,27 @@ from priops2 import Priop, Implementation
 
 
 class TopOperand:
-    ...
+    pass
 
 class SubOperand(TopOperand):
-    ...
+    pass
 
 
 class TopImplementation(Implementation):
     def __init__(self):
-        Implementation.__init__(self, 'top implementation')
+        Implementation.__init__(self, 'top implementation',
+                                definition=lambda a: 1)
 
     def accepts(self, a):
         return isinstance(a, TopOperand)
 
-    def calculate(self, a):
-        return 1
-
 class SubImplementation(Implementation):
     def __init__(self):
-        Implementation.__init__(self, 'sub Iimplementation')
+        Implementation.__init__(self, 'sub implementation',
+                                definition=lambda a: 2)
 
     def accepts(self, a):
         return isinstance(a, SubOperand)
-
-    def calculate(self, a):
-        return 2
 
 topimplementation = TopImplementation()
 subimplementation = SubImplementation()
