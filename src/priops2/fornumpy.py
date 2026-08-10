@@ -3,7 +3,9 @@
 from typing import Any
 from collections.abc import Callable
 import numpy
-from .core import Implementation
+from .core import \
+    Implementation, \
+    numpy_suppression, venturesession
 from .vendor import RichPriop, VendorPriop, \
     add as vendoradd, \
     subtract as vendorsubtract, \
@@ -112,6 +114,9 @@ def withbarrier(fn):
     value will also be ``False``. """
 
     def decorated(self, *args, **kwargs):
+        venture = venturesession.get_dominant_participant()
+        if venture.numpy_suppressed():
+            return False
         if not activation.is_set():
             return False
         for arg in args:
@@ -482,6 +487,10 @@ class NumpyPriop(RichPriop):
         #vendorpriop.inhibits(self)
             # These three calls recurse into the subordinate
             # :class:`Operators`.
+
+    def responsible(self, *args, **kwargs):
+        with numpy_suppression:
+            return RichPriop.responsible(self, *args, **kwargs)
 
 
 add = NumpyPriop(

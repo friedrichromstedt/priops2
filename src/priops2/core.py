@@ -164,6 +164,43 @@ from flopa.sessions import Session, Participant, NoSuchParticipant
 #                 venture.collaborate(self)
 #                 return fn(self, *args, **kwargs)
 
+class Venture(Participant["Venture"]):
+    def __init__(self):
+        Participant.__init__(self, session=venturesession)
+
+        self.numpysuppression_level = 0
+
+    def numpy_suppressed(self):
+        return (self.numpysuppression_level > 0)
+
+    def suppress_numpy(self):
+        self.numpysuppression_level += 1
+
+    def release_numpy(self):
+        self.numpysuppression_level -= 1
+        assert self.numpysuppression_level >= 0
+
+venturesession: Session[Venture] = Session()
+
+
+class NumpySuppression:
+    def __enter__(self):
+        venture = venturesession.get_dominant_participant()
+        venture.suppress_numpy()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        venture = venturesession.get_dominant_participant()
+        venture.release_numpy()
+
+    def __call__(self, fn):
+        def decorated_fn(*args, **kwargs):
+            with self:
+                return fn(*args, **kwargs)
+        return decorated_fn
+
+numpy_suppression = NumpySuppression()
+
 
 #
 # Operator and Priop definition ...
@@ -241,7 +278,6 @@ class Operator:
 
     # Protocol components ...
 
-    @respectventure
     def responsible(self, *args, **kwargs) -> Callable | None:
         raise NotImplementedError("Purely virtual method called")
 
@@ -311,7 +347,6 @@ class Implementation(Operator):
 
         return True
 
-    @respectventure
     def responsible(self, *args, **kwargs):
         if self.accepts(*args, **kwargs):
             return self.definition
@@ -470,7 +505,6 @@ class Priop(Operator):
     #                     return result
     #         return NotImplemented
 
-    @respectventure
     def responsible(self, *args, **kwargs) -> Callable | None:
         for operator in self.operators:
             responsible: Callable | None = \
