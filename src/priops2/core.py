@@ -4,7 +4,7 @@ from __future__ import annotations
 from typing import Self, Any
 from collections.abc import Callable
 import threading
-from flopa.sessions import Session, Participant
+from flopa.sessions import Session, Participant, NoSuchParticipant
 
 #
 # Threadsafe inhibition of objects.  :class:`Inhibitable` only
@@ -51,16 +51,45 @@ from flopa.sessions import Session, Participant
 
 
 class Venture(Participant["Venture"]):
-    def __init__(self):
+    def __init__(self, args, kwargs):
         Participant.__init__(self, session=venturesession)
 
+        self.args = args
+        self.kwargs = kwargs
+
         self.collaborators = []
+        self.protection_level = 0
 
     def __contains__(self, collaborator):
         return collaborator in self.collaborators
 
+    def matches(self, args, kwargs):
+        if len(args) != len(self.args):
+            return False
+        for (own, other) in zip(self.args, args):
+            if own is not other:
+                return False
+
+        ownkeys = set(self.kwargs.keys())
+        otherkeys = set(kwargs.keys())
+        if ownkeys != otherkeys:
+            return False
+        for key in ownkeys:
+            if self.kwargs[key] is not kwargs[key]:
+                return False
+
     def collaborate(self, collaborator):
         self.collaborators.append(collaborator)
+
+    def increase_protection(self):
+        self.protection_level += 1
+
+    def decrease_protection(self):
+        self.protection_level -= 1
+        assert not self.protection_level < 0
+
+    def is_protected(self):
+        return self.protection_level > 0
 
 
 venturesession: Session[Venture] = Session()
@@ -73,6 +102,70 @@ def respectventure(fn):
             return fn(self, *args, **kwargs)
 
     return decorated
+
+
+class VentureProtection:
+    def __enter__(self):
+        venture = venturesession.get_dominant_participant()
+        venture.increase_protection()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        venture = venturesession.get_dominant_participant()
+        venture.decrease_protection()
+
+class StopVentureProtection:
+    def __enter__(self):
+        venture = venturesession.get_dominant_participant()
+        venture.decrease_protection()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        venture = venturesession.get_dominant_participant()
+        venture.increase_protection()
+
+venture_protection = VentureProtection()
+venture_protection_stop = StopVentureProtection()
+
+
+def with_venture(fn):
+    def decorated(self, *args, **kwargs):
+        try:
+            venture = venturesession.get_dominant_participant()
+            if venture.matches(args, kwargs):
+                # We are supposed to implement the same operation as
+                # before.
+                if self in venture:
+                    # We were asked before about exactly the same
+                    # operation.  Do not try to implement it again.
+                    return NotImplemented
+                else:
+                    # Recurse in our venture into *self*.
+                    return fn(self, *args, **kwargs)
+
+def with_venture(fn):
+    def decorated(self, *args, **kwargs):
+        try:
+            current_venture = \
+                venturesession.get_dominant_participant()
+        except NoSuchParticipant:
+            current_venture = None
+
+        if current_venture is None:
+            with Venture(args, kwargs) as venture:
+                venture.collaborate(self)
+                return fn(self, *args, **kwargs)
+
+        if self in current_venture:
+            if current_venture.matches(args, kwargs):
+                return NotImplemented
+
+            with Venture(args, kwargs) as venture:
+                venture.collaborate(self)
+                return fn(self, *args, **kwargs)
+
+        
+
 
 #
 # Operator and Priop definition ...
