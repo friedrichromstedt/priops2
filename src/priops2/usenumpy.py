@@ -2,8 +2,36 @@
 
 import threading
 
+""" This module provides ways for ``with:`` contexts wherein the
+numpy bindings of ``priops2`` are *disabled* or *enabled*.
+Disabling the ``numpy``-related functionality can be useful in cases
+where the :class:`Operators` of :mod:`priops2` need to return
+``NotImplemented`` in case that no responsible callable within
+``priops2`` was found or none of them could implement the operation.
+Disabling the recursion into ``numpy`` comes with the expense of
+being limited to the algorithms registered within ``priops2``.
+
+Use like this::
+
+    with priops2.usenumpy.enabled:
+        (...)
+
+or::
+
+    with priops2.usenumpy.disabled:
+        (...)
+
+The ``with:`` block states are stored in a stack, so the mode of the
+previous context is restored when returning from a nested one.
+
+To define the default state outside of any related ``with:`` blocks,
+two functions :func:`priops2.usenumpy.default_enable` and
+:func:`priops2.usenumpy.default_disable` are provided. """
+
 
 class Activation:
+    """ The class for the activation state stack. """
+
     def __init__(self):
         self.activations: dict[int, list[bool]] = {}
         self.default_activation: bool = True
@@ -18,17 +46,17 @@ class Activation:
         else:
             return self.default_activation
 
-    def default_state(self, state: bool):
+    def default_state(self, state: bool) -> None:
         self.default_activation = state
 
-    def enterstate(self, state: bool):
+    def enterstate(self, state: bool) -> None:
         ident = threading.current_thread().ident
         assert ident is not None
 
         self.activations.setdefault(ident, [])
         self.activations[ident].append(state)
 
-    def leavestate(self):
+    def leavestate(self) -> None:
         ident = threading.current_thread().ident
         assert ident is not None
 
@@ -38,12 +66,17 @@ class Activation:
 
 activation = Activation()
 
-def default_enable():
+def default_enable() -> None:
     activation.default_state(True)
-def default_disable():
+def default_disable() -> None:
     activation.default_state(False)
 
+
 class State:
+    """ Instances of this class can be used as ``with:`` context
+    managers, entering the *state* given at initialisation time, and
+    removing it from the stack on exit. """
+
     def __init__(self, activation: Activation, state: bool):
         self.activation = activation
         self.state = state
@@ -57,8 +90,3 @@ class State:
 
 enabled = State(activation=activation, state=True)
 disabled = State(activation=activation, state=False)
-
-# Use like this::
-#
-#   with priops2.usenumpy.enabled:
-#       (...)

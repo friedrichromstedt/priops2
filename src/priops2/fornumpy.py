@@ -105,13 +105,18 @@ def withbarrier(fn):
     """ This is a decorator for :meth:`Operator.accepts` methods of
     numpy-related :class:`Operators`.
 
+    When the current :class:`Venture` is in *numpy suppression
+    mode*, ``False`` will be returned.
+
     When the *activation* (imported from :mod:`.usenumpy`) is not
     *set*, the corresponding :class:`Operator` won't accept
-    anything.
+    anything as well.
 
     When one of the positional arguments features an
     :attr:`__array_ufunc__` attribute which is ``None``, the return
-    value will also be ``False``. """
+    value will also be ``False``.
+
+    Otherwise, the return value of calling *fn* is retured. """
 
     def decorated(self, *args, **kwargs):
         venture = venturesession.get_dominant_participant()
@@ -127,6 +132,10 @@ def withbarrier(fn):
 
     return decorated
 
+#
+# Provide the :class:`Implementation` sub classes to be used with
+# the rich attributes of numpy ufuncs ...
+#
 
 class UfuncReduceImplementation(Implementation):
     def __init__(self,
@@ -213,6 +222,10 @@ class UfuncAtImplementation(Implementation):
             return False
         return True
 
+#
+# The :class:`Implementation` sub classes for use with binary/unary
+# numpy ufuncs ...
+#
 
 class BinaryUfuncImplementation(Implementation):
     def __init__(self, ufunc: numpy.ufunc):
@@ -266,7 +279,7 @@ class UnaryUfuncImplementation(Implementation):
         return True
 
 #
-# Unary/Binary Ufunc-based :class:`Implementations` based on all the
+# Unary/Binary ufunc-based :class:`Implementations` based on all the
 # various numpy ufuncs ...
 #
 
@@ -459,11 +472,6 @@ class NumpyPriop(RichPriop):
     :class:`Implementation` at the :attr:`numpypriophook`
     :class:`RichPriop` of the vendor priop.
 
-    The :attr:`vendorpriop.numpypriop` is *inhibited* when the IP
-    passes through the :class:`NumpyPriop`.  Also, the
-    :class:`NumpyPriop` is *inhibited* when the *vendor*
-    :class:`Priop` checks for readiness or performs a calculation.
-
     In the :meth:`__array_ufunc__` method of :mod:`priops2`-aware
     operands, the :class:`NumpyPriops` defined here in
     :mod:`priops2.fornumpy` should be called.  This call will try
@@ -471,11 +479,9 @@ class NumpyPriop(RichPriop):
     the numpy ufunc under consideration.
 
     When a :class:`RichPriop` from :mod:`priops2` is called, the
-    corresponding numpy ufunc-based implementation will be tried.
-    The :mod:`priops2`-:class:`RichPriop` *inhibits* the
-    :class:`NumpyPriop`, such that the *vendor priop* is not
-    consulted again when the IP returns to the :class:`NumpyPriop`
-    via :attr:`__array_ufunc__` of an operand. """
+    corresponding numpy ufunc-based implementation will be tried *as
+    the last resort*, as it might raise an exception like
+    :class:`TypeError`. """
 
     def __init__(self, numpyimplementation: Implementation,
                  vendorpriop: VendorPriop):
@@ -484,8 +490,7 @@ class NumpyPriop(RichPriop):
 
         self.register(vendorpriop)
         vendorpriop.numpypriophook.register(numpyimplementation)
-        #vendorpriop.inhibits(self)
-            # These three calls recurse into the subordinate
+            # These two calls recurse into the subordinate
             # :class:`Operators`.
 
     def responsible(self, *args, **kwargs):

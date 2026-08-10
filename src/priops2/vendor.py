@@ -24,7 +24,7 @@ class VendorPriop(RichPriop):
     """ This :class:`RichPriop` provides a :class:`RichPriop` hook
     registered at *self* first, before all user-supplied
     :class:`Operators`.  This :attr:`numpypriophook` remains *empty*
-    until it is populated by the :class:`NumpyPriop` in
+    until it is populated by the :class:`NumpyPriops` in
     :mod:`priops2.fornumpy`.  In this way, the numpy ufuncs are
     called *last*, which is essential, as they can raise exceptions
     hard to diagnose. """
@@ -34,8 +34,6 @@ class VendorPriop(RichPriop):
 
         self.numpypriophook = RichPriop(name=f"numpy-{name}")
         self.register(self.numpypriophook)
-
-        #self.numpypriophook.inhibits(self.numpypriophook)
 
 
 # The user can register his own Implementations here:

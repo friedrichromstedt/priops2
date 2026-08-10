@@ -4,173 +4,26 @@ from __future__ import annotations
 from typing import Self, Any
 from collections.abc import Callable
 import threading
-from flopa.sessions import Session, Participant, NoSuchParticipant
+from flopa.sessions import Session, Participant
 
-#
-# Threadsafe inhibition of objects.  :class:`Inhibitable` only
-# provides the state management, not the semantics.
-#
-
-# class Inhibitable:
-#     """ An :class:`Inhibitable` maintains a per-thread *level of
-#     inhibition*.  On calling its :meth:`inhibit`, the counter is
-#     incremented, when calling :meth:`permit` it is decremented.  On
-#     inhibition, the counter for the calling thread defaults to 0.
-#     When the counter reaches null on permit, it is removed.
-
-#     The :class:`Inhibitable` is considered *inhibited* for a thread
-#     (:meth:`is_inhibited`) when the thread counter exists (so it is
-#     not null). """
-
-#     def __init__(self):
-#         self.inhibition: dict[int, int] = {}
-#             # {thread ID: inhibition level}
-
-#     def inhibit(self):
-#         ident = threading.current_thread().ident
-#         assert ident is not None
-
-#         self.inhibition.setdefault(ident, 0)
-#         self.inhibition[ident] += 1
-
-#     def permit(self):
-#         ident = threading.current_thread().ident
-#         assert ident is not None
-
-#         self.inhibition[ident] -= 1
-#         if self.inhibition[ident] == 0:
-#             del self.inhibition[ident]
-
-#     def is_inhibited(self):
-#         ident = threading.current_thread().ident
-#         assert ident is not None
-
-#         if ident in self.inhibition.keys():
-#             return True
-#         return False
-
-
-# class Venture(Participant["Venture"]):
-#     def __init__(self, args, kwargs):
-#         Participant.__init__(self, session=venturesession)
-
-#         self.args = args
-#         self.kwargs = kwargs
-
-#         self.collaborators = []
-#         self.protection_level = 0
-
-#     def __contains__(self, collaborator):
-#         return collaborator in self.collaborators
-
-#     def matches(self, args, kwargs):
-#         if len(args) != len(self.args):
-#             return False
-#         for (own, other) in zip(self.args, args):
-#             if own is not other:
-#                 return False
-
-#         ownkeys = set(self.kwargs.keys())
-#         otherkeys = set(kwargs.keys())
-#         if ownkeys != otherkeys:
-#             return False
-#         for key in ownkeys:
-#             if self.kwargs[key] is not kwargs[key]:
-#                 return False
-
-#     def collaborate(self, collaborator):
-#         self.collaborators.append(collaborator)
-
-#     def increase_protection(self):
-#         self.protection_level += 1
-
-#     def decrease_protection(self):
-#         self.protection_level -= 1
-#         assert not self.protection_level < 0
-
-#     def is_protected(self):
-#         return self.protection_level > 0
-
-
-# venturesession: Session[Venture] = Session()
-
-# def respectventure(fn):
-#     def decorated(self, *args, **kwargs):
-#         venture = venturesession.get_dominant_participant()
-#         if self not in venture:
-#             venture.collaborate(self)
-#             return fn(self, *args, **kwargs)
-
-#     return decorated
-
-
-# class VentureProtection:
-#     def __enter__(self):
-#         venture = venturesession.get_dominant_participant()
-#         venture.increase_protection()
-#         return self
-
-#     def __exit__(self, exc_type, exc_value, traceback):
-#         venture = venturesession.get_dominant_participant()
-#         venture.decrease_protection()
-
-# class StopVentureProtection:
-#     def __enter__(self):
-#         venture = venturesession.get_dominant_participant()
-#         venture.decrease_protection()
-#         return self
-
-#     def __exit__(self, exc_type, exc_value, traceback):
-#         venture = venturesession.get_dominant_participant()
-#         venture.increase_protection()
-
-# venture_protection = VentureProtection()
-# venture_protection_stop = StopVentureProtection()
-
-
-# def with_venture(fn):
-#     def decorated(self, *args, **kwargs):
-#         try:
-#             venture = venturesession.get_dominant_participant()
-#             if venture.matches(args, kwargs):
-#                 # We are supposed to implement the same operation as
-#                 # before.
-#                 if self in venture:
-#                     # We were asked before about exactly the same
-#                     # operation.  Do not try to implement it again.
-#                     return NotImplemented
-#                 else:
-#                     # Recurse in our venture into *self*.
-#                     return fn(self, *args, **kwargs)
-
-# def with_venture(fn):
-#     def decorated(self, *args, **kwargs):
-#         try:
-#             current_venture = \
-#                 venturesession.get_dominant_participant()
-#         except NoSuchParticipant:
-#             current_venture = None
-
-#         if current_venture is None:
-#             with Venture(args, kwargs) as venture:
-#                 venture.collaborate(self)
-#                 return fn(self, *args, **kwargs)
-
-#         if self in current_venture:
-#             if current_venture.matches(args, kwargs):
-#                 return NotImplemented
-
-#             with Venture(args, kwargs) as venture:
-#                 venture.collaborate(self)
-#                 return fn(self, *args, **kwargs)
 
 class Venture(Participant["Venture"]):
+    """ A :class:`Venture` is the search of an *responsible*
+    callable for a certain operation with given arguments.  Within
+    of a :class:`Venture`, *recursion into numpy* can be
+    *suppressed*; for this purpose :class:`NumpySuppression` is
+    provided, which can be used as a ``with:`` block context
+    manager. """
+
     def __init__(self):
         Participant.__init__(self, session=venturesession)
 
         self.numpysuppression_level = 0
 
     def numpy_suppressed(self):
+        """ Indicates if *numpy suppression* is enabled currently
+        for the current :class:`Venture`. """
+
         return (self.numpysuppression_level > 0)
 
     def suppress_numpy(self):
@@ -184,6 +37,20 @@ venturesession: Session[Venture] = Session()
 
 
 class NumpySuppression:
+    """ Use an instance of this class as a ``with:`` context
+    manager.  Such an instance is provided in
+    :attr:`priops2.numpy_suppression`.  Use like this::
+
+        with numpy_suppression:
+            ...
+
+    Several ``with numpy_suppression:`` blocks can be nested; numpy
+    suppression will be turned off when the outermost block is
+    exited from.
+
+    The :attr:`priops2.numpy_suppression` object can also be used as
+    a decorator. """
+
     def __enter__(self):
         venture = venturesession.get_dominant_participant()
         venture.suppress_numpy()
@@ -219,13 +86,19 @@ class Operator:
     Using :meth:`implement` is therefore suited to *implement*
     Python operator overloads.
 
-    Upon either way, :meth:`ready` will be consulted to check if the
-    :class:`Operator` is *ready* for a set of arguments.  In case
-    that this check succeeds, :meth:`calculate` is called with the
-    same arguments.
+    :meth:`Operator.responsible` is called when a callable
+    *responsible* for implementing an operation is seeked for.
+    :meth:`responsible` can return ``None``, if none is found.
 
-    :meth:`ready` and :meth:`calculate` are purely virtual in
-    :class:`Operator`.
+    There is :meth:`calculate`, which *carries out* the operation
+    under consideration; it looks for an responsible callable, and
+    calls this callable if one was found.  In case that no callable
+    was found, ``NotImplemented`` is retured.  The callable itself
+    might also return ``NotImplemented``.  It is assumed that the
+    *responsible* callable is *in charge* of implementing the
+    operation, and that a ``NotImplemented`` returned by it is a
+    final statement, because no other possible responsibles will be
+    tried.
 
     An :class:`Operator` can have a set of :attr:`subordinates`.
     Subordinates should be instantiated with the *superordinate*
@@ -233,14 +106,14 @@ class Operator:
 
     A :attr:`description` is derived from the *name* handed over and
     the :attr:`description` of the *superordiante*, when an
-    *superordinate* is provided.
-
-    :class:`Operators` are *inhibitable* objects, as a sub class of
-    :class:`Inhibitable`. """
+    *superordinate* is provided. """
 
     def __init__(self, name: str,
                  superordinate: Operator | None = None):
-        #Inhibitable.__init__(self)
+        """ If an *superordinate* is given, the description of
+        *self* is derived from incorporating the :attr:`description`
+        of the *superordinate*, and *self* is installed as an
+        subordinate of the *superordinate*. """
 
         self.name: str = name
         if superordinate is None:
@@ -268,6 +141,11 @@ class Operator:
         self.subordinates.append(subordinate)
 
     def find_subordinate(self, name: str) -> Self | None:
+        """ Looks for a *subordinate* :class:`Operator` with a given
+        *name*.  N.B. that the *name* is not to be confused with the
+        *description*; *only* the :attr:`description` involves the
+        :attr:`description` of an superordinate. """
+
         for subordinate in self.subordinates:
             if subordinate.name == name:
                 return subordinate
@@ -279,10 +157,15 @@ class Operator:
     # Protocol components ...
 
     def responsible(self, *args, **kwargs) -> Callable | None:
+        """ Returns the callable responsible in carrying out the
+        operation of *self* given the *args* and *kwargs*. """
+
         raise NotImplementedError("Purely virtual method called")
 
     def calculate(self, *args, **kwargs):
-        """ Performs an actual calculation. """
+        """ Performs an actual calculation.  This means, to *enter*
+        a new :class:`Venture`, look for an *resposible* and calling
+        it, if one has been found. """
 
         with Venture():
             responsible = self.responsible(*args, **kwargs)
@@ -294,14 +177,10 @@ class Operator:
     # Use of the protocol components ...
 
     def __call__(self, *args, **kwargs):
-        """ *Calling* an :class:`Operator` means to:
-
-        1.  Check if the :class:`Operator` is *ready* for the call
-            arguments (raising an :class:`TypeError` if it isn't);
-        2.  Perform the *calculation*;
-        3.  If the result is ``NotImplemented``, a
-            :class:`TypeError` is raised, otherwise the result is
-            returned. """
+        """ *Calling* an :class:`Operator` attempts to *perform* the
+        calculation (by :meth:`calculate`), and raises a
+        :class:`TypeError` if is wasn't possible to implement the
+        operation. """
 
         result = self.calculate(*args, **kwargs)
         if result is NotImplemented:
@@ -310,23 +189,20 @@ class Operator:
         return result
 
     def implement(self, *args, **kwargs):
-        """ Asking an :operator:`Operator` to *implement* an
-        operation means to:
-
-        1.  Return ``NotImplemented`` when the :class:`Operator` is
-            not *ready* for the arguments;
-        2.  Calculate the result, and return it.
-
-        Notice that the *calculation* can result in
-        ``NotImplemented`` as well. """
+        """ The *implementation* of an Operation just hands over to
+        :meth:`calculate`, and returns its outcome as-is.  This
+        means, that ``NotImplemented`` will be returned in case that
+        no way of implementing it could be found. """
 
         return self.calculate(*args, **kwargs)
 
 
 class Implementation(Operator):
-    """ :class:`Implementations` define their *readiness* based on
-    whether they are *inhibited* and based on an
-    :class:`Implementation`-specific :meth:`accepts`. """
+    """ An :class:`Implementation` defines the implementation of an
+    operation by a *definition* callable.  It features
+    :meth:`accept`, which should return ``True`` in case the
+    *definition* is applicable, i.e., that it *accepts* the
+    arguments. """
 
     def __init__(self, name: str, definition: Callable,
                  superordinate: Operator | None = None):
@@ -341,8 +217,8 @@ class Implementation(Operator):
         """ This method defines whether it is possible to calculate
         some result from the given arguments (including the
         possibility of ``NotImplemented``) without raising an
-        exception, by handing over the arguments to
-        :meth:`calculate`.  This method is meant to be overridden by
+        exception, or if the :class:`Implementation` is not in
+        charge of it.  This method is meant to be overridden by
         actual :class:`Implementations`. """
 
         return True
@@ -353,6 +229,11 @@ class Implementation(Operator):
 
 
 class UnaryImplementation(Implementation):
+    """ An :class:`UnaryImplementation` is an
+    :class:`Implementation` for a unary *definition* callable.  It
+    recognises the single argument it can accept based on the *type*
+    of this argument. """
+
     def __init__(self, name: str,
                  definition: Callable[[Any], Any],
                  superordinate: Operator | None = None, *,
@@ -362,7 +243,6 @@ class UnaryImplementation(Implementation):
         *accepted*.  *classA* is used to specify a singular class; a
         *tuple* of classes can be handed over by *classesA*.
         *classA* overrides *classesA*."""
-
         Implementation.__init__(self, name, definition=definition,
                                 superordinate=superordinate)
 
@@ -384,6 +264,10 @@ class UnaryImplementation(Implementation):
 
 
 class BinaryImplementation(Implementation):
+    """ A :class:`BinaryImplementation` *accepts* exactly two
+    positional arguments.  The *acceptance* decision is based on the
+    *operand types*. """
+
     def __init__(self, name: str,
                  definition: Callable[[Any, Any], Any],
                  superordinate: Operator | None = None, *,
@@ -391,6 +275,9 @@ class BinaryImplementation(Implementation):
                  classesA: tuple[type, ...] | None = None,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None):
+        """ *classA* & *classesA* define the accepted *first*
+        operands, *classB* & *classesB* pertain to the *second*
+        operand. """
         Implementation.__init__(self, name, definition=definition,
                                 superordinate=superordinate)
 
@@ -417,27 +304,15 @@ class BinaryImplementation(Implementation):
 
 class Priop(Operator):
     """ A :class:`Priop` is an :class:`Operator`, which is defined
-    by a set of associated other :class:`Operators`.  An
-    :class:`Operator` can *inhibit* a set of :class:`Inhibitables`
-    when entering :meth:`ready` and :meth:`calculate`.
+    by a set of associated other :class:`Operators`.
 
     New associated :class:`Operators` are added via
-    :meth:`register`.  :class:`Operators` to *inhibit* are added via
-    :meth:`inhibits`.  The :attr:`subordinates` are used in these
-    methods: When the :class:`Operator` given has subordinates with
-    a name equal to an subordinate of *self*, the *registration*
-    (:meth:`register`) or, resp., the *inhibition declaration*
-    (:meth:`inhibits`) will recurse into this pair.
-
-    Readiness (:meth:`ready`) and calculation (:meth:`calculate`)
-    are defined by the associated :class:`Operators`.  These methods
-    also respect the *inhibition* state of the :class:`Priop`. """
+    :meth:`register`. """
 
     def __init__(self, name: str,
                  superordinate: Operator | None = None):
         Operator.__init__(self, name, superordinate)
         self.operators: list[Operator] = []
-        #self.inhibited_operators: list[Operator] = []
 
     def __repr__(self):
         return f"<'{self.description}' Priop>"
@@ -447,6 +322,10 @@ class Priop(Operator):
     #
 
     def register(self, operator: Operator):
+        """ When the :class:`Operator` given has
+        subordinates with a *name* equal to an subordinate of
+        *self*, the *registration* will recurse into this pair. """
+
         self.operators.insert(0, operator)
 
         for subordinate in self.subordinates:
@@ -455,57 +334,11 @@ class Priop(Operator):
             if suboperator is not None:
                 subordinate.register(suboperator)
 
-    #
-    # Inhibition ...
-    #
-
-    # def inhibits(self, operator: Operator):
-    #     self.inhibited_operators.append(operator)
-
-    #     for subordinate in self.subordinates:
-    #         suboperator: Operator | None = \
-    #             operator.find_subordinate(subordinate.name)
-    #         if suboperator is not None:
-    #             subordinate.inhibits(suboperator)
-
-    # def __enter__(self):
-    #     for inhibited in self.inhibited_operators:
-    #         inhibited.inhibit()
-    #     return self
-
-    # def __exit__(self, exc_type, exc_value, traceback):
-    #     for inhibited in self.inhibited_operators:
-    #         inhibited.permit()
-
-    #
-    # Implementation of the calculation framework protocol
-    # components ...
-    #
-
-    # def ready(self, *args, **kwargs) -> bool:
-    #     if self.is_inhibited():
-    #         return False
-
-    #     with self:
-    #         for operator in self.operators:
-    #             if operator.ready(*args, **kwargs):
-    #                 return True
-    #         return False
-
-    # def calculate(self, *args, **kwargs):
-    #     if self.is_inhibited():
-    #         return NotImplemented
-
-    #     with self:
-    #         for operator in self.operators:
-    #             if operator.ready(*args, **kwargs):
-    #                 print(f"{self}: Calling {operator}.calculate with {args}")
-    #                 result = operator.calculate(*args, **kwargs)
-    #                 if result is not NotImplemented:
-    #                     return result
-    #         return NotImplemented
-
     def responsible(self, *args, **kwargs) -> Callable | None:
+        """ Each :class:`Operator` registered is asked in turn for
+        an responsible callable, and the first one found in this way
+        is returned. """
+
         for operator in self.operators:
             responsible: Callable | None = \
                 operator.responsible(*args, **kwargs)
@@ -614,7 +447,7 @@ class NativeUnaryImplementation(Implementation):
     def __init__(self, definition: Callable[[Any], Any]):
         Implementation.__init__(
             self,
-            name=f"<{definition} Native Unary Implementation",
+            name=f"<{definition} Native Unary Implementation>",
             definition=definition)
 
         self.cls: type | tuple[()] = ()
@@ -635,7 +468,7 @@ class NativeBinaryImplementation(Implementation):
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
         """ With *mirrorClassA* true, *classA* will be accepted for
-        the second operand, additinally to the specifications via
+        the second operand, additionally to the specifications via
         *classB* and *classesB*. """
 
         Implementation.__init__(
@@ -679,13 +512,13 @@ class NativeReverseBinaryImplementation(Implementation):
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
         """ On :meth:`calculate` time, the arguments ``(a, b)``
-        handed over will be passed on to the *callable* as ``(b,
-        a)`.
+        handed over will be passed on to the *definition* as ``(b,
+        a)``.
 
         The first operand given via *args* is the *second* one for
         the :attr:`callable`; the *first* argument for
         :attr:`callable` is the *second* argument for
-        :meth:`accepts` and :meth:`calculate`. """
+        :meth:`accepts`. """
 
         Implementation.__init__(
             self,
@@ -768,6 +601,7 @@ def operandclass(cls: type):
 #
 # Use like this:
 #
+#   @operandclass
 #   class Operand:
 #       @Unary(priops2.negative)
 #       def __neg__(self):
@@ -781,12 +615,22 @@ def operandclass(cls: type):
 # will recurse into :attr:`priops2.add`, and the implementing
 # methods (here, :meth:`__neg__` and :meth:`__add__`) are registered
 # at the respective :class:`Priop` as implementations.
+#
 
 class Unary:
+    """ The :class:`Priop` where the decorated function shall be
+    registered at is given on initialisation time.  The object
+    resulting from the decoration will hand over the operation to
+    that :class:`Priop`.  The *decorated function* in turn is
+    *registered* at the :class:`Priop`. """
+
     def __init__(self, priop: Priop):
         self.priop = priop
 
     def __call__(self, method: Callable[[Any], Any]):
+        """ The function resulting from decoration is stored in
+        place of the decorated method. """
+
         operator = NativeUnaryImplementation(definition=method)
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
