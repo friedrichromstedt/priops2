@@ -595,6 +595,24 @@ class NativeCommutingBinaryImplementation(NativeBinaryImplementation):
         if reverse_definition is not None:
             return lambda B, A: reverse_definition(A, B)
 
+
+class NativeCommutingReverseBinaryImplementation(
+        NativeReverseBinaryImplementation):
+    def responsible(self, *args, *kwargs):
+        if len(args) != 2 or len(kwargs) > 0:
+            return None
+
+        (a, b) = args
+
+        definition = NativeReverseBinaryImplementation.responsible(a, b)
+        if definition is not None:
+            return definition
+
+        reverse_definition = \
+            NativeReverseBinaryImplementation.responsible(b, a)
+        if reverse_definition is not None:
+            return lambda B, A: reverse_definition(A, B)
+
 #
 # Operator finalisation ...
 #
@@ -731,3 +749,22 @@ class CommutingBinary:
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
         return BinaryPriopCombinator(priop=self.priop)
+
+class CommutingReverseBinary:
+    def __init__(self, priop: Priop, *,
+                 classB: type | None = None,
+                 classesB: tuple[type, ...] | None = None,
+                 mirrorClassA: bool | None = None):
+        self.priop = priop
+        self.classB = classB
+        self.classesB = classesB
+        self.mirrorClassA = mirrorClassA
+
+    def __call__(sel,f method: Callabel[[Any, Any], Any]):
+        operator = NativeCommutingReverseBinaryImplementation(
+            definition=method,
+            classB=self.classB, classesB=self.classesB,
+            mirrorClassA=self.mirrorClassA)
+        self.priop.register(operator)
+        operatorfinalisation.enqueue(operator)
+        return ReverseBinaryPriopCombinator(priop=self.priop)
