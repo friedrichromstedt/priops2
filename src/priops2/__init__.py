@@ -1,7 +1,9 @@
 from .core import \
-    Implementation, Priop, \
+    Priop, \
+    Unary, Binary, ReverseBinary, CommutingBinary, operandclass, \
     UnaryImplementation, BinaryImplementation, \
-    Unary, Binary, ReverseBinary, operandclass
+        CommutingBinaryImplementation
+
 from .vendor import RichPriop, \
     add, subtract, multiply, matmul, divide, logaddexp, \
     logaddexp2, true_divide, floor_divide, negative, positive, \

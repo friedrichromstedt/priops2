@@ -1,22 +1,23 @@
 # Developed since: August 2026
 
 import unittest
-from priops2.core import Implementation, Priop
+from priops2.core import \
+    UnaryImplementation, BinaryImplementation, Priop
 
 #
 # Implementations ...
 #
 
-class AdditionReduce(Implementation):
+class AdditionReduce(UnaryImplementation):
     def __init__(self, addition):
-        Implementation.__init__(self, name='reduce',
-                                definition=sum,
-                                superordinate=addition)
+        UnaryImplementation.__init__(self, name='reduce',
+                                     definition=sum,
+                                     superordinate=addition)
 
-class Addition(Implementation):
+class Addition(BinaryImplementation):
     def __init__(self):
-        Implementation.__init__(self, name='addition',
-                                definition=lambda a, b: a + b)
+        BinaryImplementation.__init__(self, name='addition',
+                                      definition=lambda a, b: a + b)
 
         self.reduce = AdditionReduce(self)
 

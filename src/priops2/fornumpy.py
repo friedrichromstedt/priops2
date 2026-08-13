@@ -4,7 +4,7 @@ from typing import Any
 from collections.abc import Callable
 import numpy
 from .core import \
-    Implementation, \
+    Operator, UnaryImplementation, BinaryImplementation, \
     numpy_suppression, venturesession
 from .vendor import RichPriop, VendorPriop, \
     add as vendoradd, \
@@ -97,141 +97,137 @@ from .vendor import RichPriop, VendorPriop, \
 from .usenumpy import activation
 
 #
-# Provide :class:`Implementations` based on numpy ufuncs or their
-# rich attributes (like, e.g., :attr:`reduce`) ...
+# Provide :class:`Operators` based on numpy ufuncs or their rich attributes
+# (like, e.g., :attr:`reduce`) ...
 #
 
 def withbarrier(fn):
-    """ This is a decorator for :meth:`Operator.accepts` methods of
+    """ This is a decorator for :meth:`Operator.responsible` methods of
     numpy-related :class:`Operators`.
 
     When the current :class:`Venture` is in *numpy suppression
-    mode*, ``False`` will be returned.
+    mode*, ``None`` will be returned.
 
     When the *activation* (imported from :mod:`.usenumpy`) is not
-    *set*, the corresponding :class:`Operator` won't accept
-    anything as well.
+    *set*, no responsible callabe will be returned as well.
 
     When one of the positional arguments features an
     :attr:`__array_ufunc__` attribute which is ``None``, the return
-    value will also be ``False``.
+    value will also be ``None``.
 
     Otherwise, the return value of calling *fn* is retured. """
 
     def decorated(self, *args, **kwargs):
         venture = venturesession.get_dominant_participant()
         if venture.numpy_suppressed():
-            return False
+            return None
         if not activation.is_set():
-            return False
+            return None
         for arg in args:
             if hasattr(arg, '__array_ufunc__') and \
                     arg.__array_ufunc__ is None:
-                return False
+                return None
         return fn(self, *args, **kwargs)
 
     return decorated
 
 #
-# Provide the :class:`Implementation` sub classes to be used with
-# the rich attributes of numpy ufuncs ...
+# Provide the :class:`Operator` sub classes to be used with the rich
+# attributes of numpy ufuncs ...
 #
 
-class UfuncReduceImplementation(Implementation):
-    def __init__(self,
-                 reduce: Callable[[Any], Any],
-                 superordinate: BinaryUfuncImplementation):
-        Implementation.__init__(self, name='reduce',
-                                definition=reduce,
-                                superordinate=superordinate)
+class UfuncReduceImplementation(Operator):
+    def __init__(self, reduce: Callable[[Any], Any],
+                 superordinate: BinaryUfuncImplemetation):
+        Operator.__init__(self, 'reduce', superordinate=superordinate)
+        self.reduce = reduce
 
     @withbarrier
-    def accepts(self, *args,
-                axis=None, dtype=None, out=None,
-                keepdims=None, initial=None, where=None,
-                **kwargs) -> bool:
-        if len(args) != 1 or len(kwargs) > 0:
-            return False
-        return True
+    def responsible(self, *args,
+                    axis=None, dtype=None, out=None,
+                    keepdims=None, initial=None, where=None,
+                    **kwargs):
+        if len(args) == 1 and len(kwargs) == 0:
+            return self.reduce
 
 
-class UfuncAccumulateImplementation(Implementation):
-    def __init__(self,
-                 accumulate: Callable[[Any], Any],
+class UfuncAccumulateImplementation(Operator):
+    def __init__(self, accumulate: Callable[[Any], Any],
                  superordinate: BinaryUfuncImplementation):
-        Implementation.__init__(self, name='accumulate',
-                                definition=accumulate,
-                                superordinate=superordinate)
+        Operator.__init__(self, 'accumulate', superordinate=superordinate)
+        self.accumulate = accumulate
 
     @withbarrier
-    def accepts(self, *args,
-                axis=None, dtype=None, out=None, **kwargs) -> bool:
-        if len(args) != 1 or len(kwargs) > 0:
-            return False
-        return True
+    def responsible(self, *args,
+                    axis=None, dtype=None, out=None, **kwargs):
+        if len(args) == 1 and len(kwargs) == 0:
+            return self.accumulate
 
 
-class UfuncReduceatImplementation(Implementation):
-    def __init__(self,
-                 reduceat: Callable[[Any, Any], Any],
+class UfuncReduceatImplementation(Operator):
+    def __init__(self, reduceat: Callable[[Any, Any], Any],
                  superordinate: BinaryUfuncImplementation):
-        Implementation.__init__(self, name='reduceat',
-                                definition=reduceat,
-                                superordinate=superordinate)
+        Operator.__init__(self, 'reduceat', superordinate=superordinate)
+        self.reduceat = reduceat
 
     @withbarrier
-    def accepts(self, *args,
-                indices=None, axis=None, dtype=None, out=None,
-                **kwargs) -> bool:
-        if len(args) != 2 or len(kwargs) > 0:
-            return False
-        return True
+    def responsible(self, *args,
+                   indices=None, axis=None, dtype=None, out=None,
+                   **kwargs):
+        if len(args) == 2 and len(kwargs) == 0:
+            return self.reduceat
 
 
-class UfuncOuterImplementation(Implementation):
+class UfuncOuterImplementation(Operator):
     def __init__(self,
                  outer: Callable[[Any, Any], Any],
                  superordinate: BinaryUfuncImplementation):
-        Implementation.__init__(self, name='outer',
-                                definition=outer,
-                                superordinate=superordinate)
+        Operator.__init__(self, name='outer', superordinate=superordinate)
+        self.outer = outer
 
     @withbarrier
-    def accepts(self, *args,
-                dtype=None, out=None, **kwargs) -> bool:
-        if len(args) != 2 or len(kwargs) > 0:
-            return False
-        return True
+    def responsible(self, *args,
+                    dtype=None, out=None, **kwargs):
+        if len(args) == 2 and len(kwargs) == 0:
+            return self.outer
 
 
-class UfuncAtImplementation(Implementation):
+class UnaryUfuncAtImplementation(Operator):
     def __init__(self,
-                 at: Callable[[Any, Any], Any] |
-                     Callable[[Any, Any, Any], Any],
-                 superordinate: BinaryUfuncImplementation |
-                                UnaryUfuncImplementation):
-        Implementation.__init__(self, name='at',
-                                definition=at,
-                                superordinate=superordinate)
+                 at: Callable[[Any, Any], Any],
+                 superordinate: UnaryUfuncImplementation):
+        Operator.__init__(self, name='at', superordinate=superordinate)
+        self.at = at
 
     @withbarrier
-    def accepts(self, *args, **kwargs) -> bool:
-        if len(args) != 2 and len(args) != 3:
-            return False
-        if len(kwargs) > 0:
-            return False
-        return True
+    def responsible(self, *args, **kwargs):
+        if len(args) == 2 and len(kwargs) == 0:
+            return self.at
+
+
+class BinaryUfuncAtImplementation(Operator):
+    def __init__(self,
+                 at: Callable[[Any, Any, Any], Any],
+                 superordinate: BinaryUfuncImplementation):
+        Operator.__init__(self, name='at', superordinate=superordinate)
+        self.at = at
+
+    @withbarrier
+    def responsible(self, *args, **kwargs):
+        if len(args) == 3 and len(kwargs) == 0:
+            return self.at
 
 #
 # The :class:`Implementation` sub classes for use with binary/unary
 # numpy ufuncs ...
 #
 
-class BinaryUfuncImplementation(Implementation):
+class BinaryUfuncImplementation(Operator):
     def __init__(self, ufunc: numpy.ufunc):
-        Implementation.__init__(
-            self, name=f"<{ufunc} Binary Ufunc Implementation>",
-            definition=ufunc)
+        Operator.__init__(
+            self, name=f"<{ufunc} Binary Ufunc Implementation>")
+        self.ufunc = ufunc
+
         self.reduce = UfuncReduceImplementation(
             reduce=ufunc.reduce,
             superordinate=self)
@@ -244,39 +240,38 @@ class BinaryUfuncImplementation(Implementation):
         self.outer = UfuncOuterImplementation(
             outer=ufunc.outer,
             superordinate=self)
-        self.at = UfuncAtImplementation(
+        self.at = BinaryUfuncAtImplementation(
             at=ufunc.at,
             superordinate=self)
 
     @withbarrier
-    def accepts(self, *args,
-                out=None, where=None, casting=None, order=None,
-                dtype=None, subok=None, **kwargs) -> bool:
-        if len(args) != 2 or len(kwargs) > 0:
-            return False
-        return True
+    def responsible(self, *args,
+                    out=None, where=None, casting=None, order=None,
+                    dtype=None, subok=None, **kwargs):
+        if len(args) == 2 and len(kwargs) == 0:
+            return self.ufunc
 
 
-class UnaryUfuncImplementation(Implementation):
+class UnaryUfuncImplementation(Operator):
     """ Different from :class:`BinaryUfuncImplementations`,
     :class:`UnaryUfuncImplementations` define only the :attr:`at`
-    subordinate :class:`Implementation`. """
+    subordinate :class:`Operator`. """
 
     def __init__(self, ufunc: numpy.ufunc):
-        Implementation.__init__(
-            self, name=f"<{ufunc} Unary Ufunc Implementation>",
-            definition=ufunc)
-        self.at = UfuncAtImplementation(
+        Operator.__init__(
+            self, name=f"<{ufunc} Unary Ufunc Implementation>")
+        self.ufunc = ufunc
+
+        self.at = UnaryUfuncAtImplementation(
             at=ufunc.at,
             superordinate=self)
 
     @withbarrier
-    def accepts(self, *args,
-                out=None, where=None, casting=None, order=None,
-                dtype=None, subok=None, **kwargs) -> bool:
-        if len(args) != 1 or len(kwargs) > 0:
-            return False
-        return True
+    def responsible(self, *args,
+                    out=None, where=None, casting=None, order=None,
+                    dtype=None, subok=None, **kwargs):
+        if len(args) == 1 and len(kwargs) == 0:
+            return self.ufunc
 
 #
 # Unary/Binary ufunc-based :class:`Implementations` based on all the
@@ -469,19 +464,18 @@ numpytruncimplementation = \
 class NumpyPriop(RichPriop):
     """ The :class:`NumpyPriop` hands over the actual operation to a
     *vendor priop* provided, and hooks in an numpy ufunc-based
-    :class:`Implementation` at the :attr:`numpypriophook`
-    :class:`RichPriop` of the vendor priop.
+    :class:`Operator` at the :attr:`numpypriophook` :class:`RichPriop` of
+    the vendor priop.
 
-    In the :meth:`__array_ufunc__` method of :mod:`priops2`-aware
-    operands, the :class:`NumpyPriops` defined here in
-    :mod:`priops2.fornumpy` should be called.  This call will try
-    all :mod:`priops2` implementations, but will not recurse back to
-    the numpy ufunc under consideration.
+    In the :meth:`__array_ufunc__` method of :mod:`priops2`-aware operands,
+    the :class:`NumpyPriops` defined here in :mod:`priops2.fornumpy` should
+    be called.  This call will try all :mod:`priops2` implementations, but
+    will not recurse back to the numpy ufunc under consideration.
 
     When a :class:`RichPriop` from :mod:`priops2` is called, the
-    corresponding numpy ufunc-based implementation will be tried *as
-    the last resort*, as it might raise an exception like
-    :class:`TypeError`. """
+    corresponding numpy ufunc-based implementation will be tried *as the
+    last resort*, as it might raise an exception like :class:`TypeError`.
+    """
 
     def __init__(self, numpyimplementation: Implementation,
                  vendorpriop: VendorPriop):

@@ -130,14 +130,14 @@ class Operator:
             # calls :meth:`register` of the subordinate
             # :class:`Priops`.
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         return f"<'{self.description}' Operator>"
 
     #
     # Subordinate management ...
     #
 
-    def add_subordinate(self, subordinate: Self):
+    def add_subordinate(self, subordinate: Self) -> None:
         self.subordinates.append(subordinate)
 
     def find_subordinate(self, name: str) -> Self | None:
@@ -164,7 +164,7 @@ class Operator:
 
     def calculate(self, *args, **kwargs):
         """ Performs an actual calculation.  This means, to *enter*
-        a new :class:`Venture`, look for an *resposible* and calling
+        a new :class:`Venture`, look for an *responsible* and calling
         it, if one has been found. """
 
         with Venture():
@@ -197,42 +197,41 @@ class Operator:
         return self.calculate(*args, **kwargs)
 
 
-class Implementation(Operator):
-    """ An :class:`Implementation` defines the implementation of an
-    operation by a *definition* callable.  It features
-    :meth:`accept`, which should return ``True`` in case the
-    *definition* is applicable, i.e., that it *accepts* the
-    arguments. """
+# class Implementation(Operator):
+#     """ An :class:`Implementation` defines the implementation of an
+#     operation by a *definition* callable.  It features
+#     :meth:`accept`, which should return ``True`` in case the
+#     *definition* is applicable, i.e., that it *accepts* the
+#     arguments. """
 
-    def __init__(self, name: str, definition: Callable,
-                 superordinate: Operator | None = None):
-        Operator.__init__(self, name=name,
-                          superordinate=superordinate)
-        self.definition = definition
+#     def __init__(self, name: str, definition: Callable,
+#                  superordinate: Operator | None = None):
+#         Operator.__init__(self, name=name,
+#                           superordinate=superordinate)
+#         self.definition = definition
 
-    def __repr__(self):
-        return f"<'{self.description}' Implementation>"
+#     def __repr__(self):
+#         return f"<'{self.description}' Implementation>"
 
-    def accepts(self, *args, **kwargs):
-        """ This method defines whether it is possible to calculate
-        some result from the given arguments (including the
-        possibility of ``NotImplemented``) without raising an
-        exception, or if the :class:`Implementation` is not in
-        charge of it.  This method is meant to be overridden by
-        actual :class:`Implementations`. """
+#     def accepts(self, *args, **kwargs):
+#         """ This method defines whether it is possible to calculate
+#         some result from the given arguments (including the
+#         possibility of ``NotImplemented``) without raising an
+#         exception, or if the :class:`Implementation` is not in
+#         charge of it.  This method is meant to be overridden by
+#         actual :class:`Implementations`. """
 
-        return True
+#         return True
 
-    def responsible(self, *args, **kwargs):
-        if self.accepts(*args, **kwargs):
-            return self.definition
+#     def responsible(self, *args, **kwargs):
+#         if self.accepts(*args, **kwargs):
+#             return self.definition
 
 
-class UnaryImplementation(Implementation):
-    """ An :class:`UnaryImplementation` is an
-    :class:`Implementation` for a unary *definition* callable.  It
-    recognises the single argument it can accept based on the *type*
-    of this argument. """
+class UnaryImplementation(Operator):
+    """ An :class:`UnaryImplementation` is an :class:`Operator` for a
+    unary *definition* callable.  It recognises the single argument it can
+    accept based on the *type* of this argument. """
 
     def __init__(self, name: str,
                  definition: Callable[[Any], Any],
@@ -242,29 +241,33 @@ class UnaryImplementation(Implementation):
         """ *classA* and *classesA* define the set of operands
         *accepted*.  *classA* is used to specify a singular class; a
         *tuple* of classes can be handed over by *classesA*.
-        *classA* overrides *classesA*."""
-        Implementation.__init__(self, name, definition=definition,
-                                superordinate=superordinate)
+        *classA* overrides *classesA*.  When no classes are provided, *all*
+        operands will be accepted. """
+        Operator.__init__(self, name, superordinate=superordinate)
 
         if classA is not None:
             classesA = (classA,)
-        if classesA is None:
-            raise ValueError("No classes to match")
 
         self.classesA = classesA
+        self.definition = definition
 
-    def accepts(self, *args, **kwargs):
-        if len(args) != 1:
-            return False
-        if len(kwargs) > 0:
-            return False
+    def responsible(self, *args, **kwargs):
+        if len(args) != 1 or len(kwargs) > 0:
+            return None
 
         (a,) = args
-        return isinstance(a, self.classesA)
+        if self.classesA is not None and not isinstance(a, self.classesA):
+            """ *a* is not an instance of *self.classesA*, and *a* is not
+            accepted anyhow (:attr:`classesA` is not None).  *Only* in case
+            that *a* is not accepted anyhow, it can be rejected. """
+            return None  # Reject the arguments.
+        """ Else, *a* is accepted.  Either it is an instance of
+        *self.classesA*, or it is accepted anyhow. """
+        return self.definition
 
 
-class BinaryImplementation(Implementation):
-    """ A :class:`BinaryImplementation` *accepts* exactly two
+class BinaryImplementation(Operator):
+    """ A :class:`BinaryImplementation` accepts exactly two
     positional arguments.  The *acceptance* decision is based on the
     *operand types*. """
 
@@ -278,36 +281,52 @@ class BinaryImplementation(Implementation):
         """ *classA* & *classesA* define the accepted *first*
         operands, *classB* & *classesB* pertain to the *second*
         operand. """
-        Implementation.__init__(self, name, definition=definition,
-                                superordinate=superordinate)
+        Operator.__init__(self, name, superordinate=superordinate)
 
         if classA is not None:
             classesA = (classA,)
         if classB is not None:
             classesB = (classB,)
 
-        if classesA is None or classesB is None:
-            raise ValueError("Missing classes to match")
-
         (self.classesA, self.classesB) = (classesA, classesB)
+        self.definition = definition
 
-    def accepts(self, *args, **kwargs):
-        if len(args) != 2:
-            return False
-        if len(kwargs) > 0:
-            return False
+    def responsible(self, *args, **kwargs):
+        if len(args) != 2 or len(kwargs) > 0:
+            return None
 
         (a, b) = args
-        return isinstance(a, self.classesA) and \
-            isinstance(b, self.classesB)
+        if self.classesA is not None and not isinstance(a, self.classesA):
+            return None
+        if self.classesB is not None and not isinstance(b, self.classesB):
+            return None
+        return self.definition
+
+
+class CommutingBinaryImplementation(BinaryImplementation):
+    """ The :class:`CommutingBinaryImplementation` is a
+    :class:`BinaryImplementation` which accepts its arguments also *in
+    reverse order*. """
+
+    def responsible(self, *args, **kwargs):
+        if len(args) != 2 or len(kwargs) > 0:
+            return None
+
+        (a, b) = args
+        definition = BinaryImplementation.responsible(self, a, b)
+        if definition is not None:
+            return definition
+
+        reverse_definition = BinaryImplementation.responsible(self, b, a)
+        if reverse_definition is not None:
+            return lambda B, A: reverse_definition(A, B)
 
 
 class Priop(Operator):
     """ A :class:`Priop` is an :class:`Operator`, which is defined
     by a set of associated other :class:`Operators`.
 
-    New associated :class:`Operators` are added via
-    :meth:`register`. """
+    New associated :class:`Operators` are added via :meth:`register`. """
 
     def __init__(self, name: str,
                  superordinate: Operator | None = None):
@@ -322,9 +341,9 @@ class Priop(Operator):
     #
 
     def register(self, operator: Operator):
-        """ When the :class:`Operator` given has
-        subordinates with a *name* equal to an subordinate of
-        *self*, the *registration* will recurse into this pair. """
+        """When the :class:`Operator` given has subordinates with a *name*
+        equal to an subordinate of *self*, the *registration* will recurse
+        into this pair. """
 
         self.operators.insert(0, operator)
 
@@ -350,9 +369,9 @@ class Priop(Operator):
 #
 
 class UnaryPriopCallComposer:
-    """ The :class:`UnaryPriopCallComposer` is called *without
-    arguments*, handing over the *operand* stored on initialisation
-    time to the :class:`Priop` stored. """
+    """ The :class:`UnaryPriopCallComposer` is called *without arguments*,
+    handing over the *operand* stored on initialisation time to the
+    :class:`Priop` stored. """
 
     def __init__(self, priop: Priop, operand):
         self.priop = priop
@@ -362,7 +381,7 @@ class UnaryPriopCallComposer:
         return self.priop.implement(self.operand)
 
 class BinaryPriopCallComposer:
-    """ :class:`BinaryPriopCallComposition` composes a call of
+    """ :class:`BinaryPriopCallComposer` composes a call of
     :meth:`Priop.implement` by storing the :class:`Priop` and the
     first operand.  The first positional argument of
     :meth:`__call__` is used together with the stored operand to
@@ -376,7 +395,7 @@ class BinaryPriopCallComposer:
         return self.priop.implement(self.operand, other)
 
 class ReverseBinaryPriopCallComposer:
-    """ :class:`BinaryReversePriopCallComposer works in the same way
+    """ :class:`BinaryReversePriopCallComposer` works in the same way
     as the :class:`BinaryPriopCallComposer`, just that the two
     operands for :meth:`Priop.implement` are reversed. """
 
@@ -440,29 +459,29 @@ type NativeImplementation = \
     NativeBinaryImplementation | \
     NativeReverseBinaryImplementation
 
-class NativeUnaryImplementation(Implementation):
-    """ An :class:`Operator` which is defined by the functionality
-    of a specific callable taking one single argument. """
+class NativeUnaryImplementation(Operator):
+    """ An :class:`Operator` which is defined by the functionlity of a
+    specific callable taking one single argument. """
 
     def __init__(self, definition: Callable[[Any], Any]):
-        Implementation.__init__(
-            self,
-            name=f"<{definition} Native Unary Implementation>",
-            definition=definition)
+        Operator.__init__(
+            self, name=f"<{definition} Native Unary Implementation>")
 
         self.cls: type | tuple[()] = ()
+        self.definition = definition
 
-    def accepts(self, *args, **kwargs):
+    def responsible(self, *args, **kwargs):
         if len(args) != 1 or len(kwargs) > 0:
-            return False
+            return None
 
         (a,) = args
-        return isinstance(a, self.cls)
+        if isinstance(a, self.cls):
+            return self.definition
 
     def finalise(self, cls: type):
         self.cls = cls
 
-class NativeBinaryImplementation(Implementation):
+class NativeBinaryImplementation(Operator):
     def __init__(self, definition: Callable[[Any, Any], Any], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
@@ -471,10 +490,8 @@ class NativeBinaryImplementation(Implementation):
         the second operand, additionally to the specifications via
         *classB* and *classesB*. """
 
-        Implementation.__init__(
-            self,
-            name=f"<{definition} Native Binary Implementation>",
-            definition=definition)
+        Operator.__init__(
+            self, name=f"<{definition} Native Binary Implementation>")
 
         if classB is not None:
             classesB = (classB,)
@@ -486,45 +503,41 @@ class NativeBinaryImplementation(Implementation):
         self.classA: type | tuple[()] = ()
         self.classesB: tuple[type, ...] | tuple[()] = classesB
         self.mirrorClassA: bool = mirrorClassA
+        self.definition = definition
 
-    def finalise(self, cls: type):
-        self.classA = cls
-
-    def accepts(self, *args, **kwargs):
+    def responsible(self, *args, **kwargs):
         if len(args) != 2 or len(kwargs) > 0:
-            return False
+            return None
 
         (a, b) = args
 
         if not isinstance(a, self.classA):
-            return False
+            return None
 
         if self.mirrorClassA and isinstance(b, self.classA):
-            return True
+            return self.definition
         if isinstance(b, self.classesB):
-            return True
+            return self.definition
 
-        return False
+    def finalise(self, cls: type):
+        self.classA = cls
 
-class NativeReverseBinaryImplementation(Implementation):
+
+class NativeReverseBinaryImplementation(Operator):
     def __init__(self, definition: Callable[[Any, Any], Any], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
-        """ On :meth:`calculate` time, the arguments ``(a, b)``
-        handed over will be passed on to the *definition* as ``(b,
-        a)``.
+        """ On :meth:`calculate` time, the arguments ``(a, b)`` handed over
+        will be passed on to the *definition* as ``(b, a)``.
 
-        The first operand given via *args* is the *second* one for
-        the :attr:`callable`; the *first* argument for
-        :attr:`callable` is the *second* argument for
-        :meth:`accepts`. """
+        The first operand given via *args* is the *second* one for the
+        :attr:`callable`; the *first* argument for :attr:`callable` is the
+        *second* argument for :meth:`accepts`. """
 
-        Implementation.__init__(
+        Operator.__init__(
             self,
-            name=(f"<{definition} Native Reverse-Binary "
-                  "Implementation>"),
-            definition=lambda a, b: definition(b, a))
+            name=f"<{definition} Native Reverse-Binary Implementation>")
 
         if classB is not None:
             classesB = (classB,)
@@ -536,33 +549,58 @@ class NativeReverseBinaryImplementation(Implementation):
         self.classA: type | tuple[()] = ()
         self.classesB: tuple[type, ...] | tuple[()] = classesB
         self.mirrorClassA: bool = mirrorClassA
+        self.revdefinition = lambda a, b: definition(b, a)
 
-    def finalise(self, cls: type):
-        self.classA = cls
-
-    def accepts(self, *args, **kwargs):
+    def responsible(self, *args, **kwargs):
         if len(args) != 2 or len(kwargs) > 0:
-            return False
+            return None
 
         (a, b) = args
 
         if not isinstance(b, self.classA):
-            return False
+            return None
 
         if self.mirrorClassA and isinstance(a, self.classA):
-            return True
+            return self.revdefinition
         if isinstance(a, self.classesB):
-            return True
+            return self.revdefinition
 
         return False
+
+    def finalise(self, cls: type):
+        self.classA = cls
+
+
+class NativeCommutingBinaryImplementation(NativeBinaryImplementation):
+    """ The :class:`NativeCommutingBinaryImplementation` implements a
+    binary operation, which shall be commuting, by a native Python operator
+    overload (or any other suitable method).  When there is a definition
+    responsible for an operand pair ``(A, B)``, this definition will be
+    used, but if no such definition is found, a responsible for ``(B, A)``
+    is seeked for.  When here a definition is found, a closure will be
+    returned, which hands over the operands *in reverse order* to the
+    definition. """
+
+    def responsible(self, *args, **kwargs):
+        if len(args) != 2 or len(kwargs) > 0:
+            return None
+
+        (a, b) = args
+
+        definition = NativeBinaryImplementation.responsible(a, b)
+        if definition is not None:
+            return definition
+
+        reverse_definition = NativeBinaryImplementation.responsible(b, a)
+        if reverse_definition is not None:
+            return lambda B, A: reverse_definition(A, B)
 
 #
 # Operator finalisation ...
 #
-# At definition time, the class holding the Python operator
-# overloads cannot be ascertained, so we call :meth:`finalise` of
-# the corresponding :class:`Operator` objects with the holding class
-# as argument.
+# At definition time, the class holding a Python operator overloads cannot
+# be ascertained, so we call :meth:`finalise` of the corresponding
+# :class:`Operator` objects with the holding class as argument.
 #
 
 class OperatorFinalisation:
@@ -596,13 +634,14 @@ def operandclass(cls: type):
     return cls
 
 #
-# Userspace decorators to be used with methods defining the
-# functionality ...
+# Userspace decorators to be used with methods defining the functionality
+# ...
 #
 # Use like this:
 #
 #   @operandclass
 #   class Operand:
+#
 #       @Unary(priops2.negative)
 #       def __neg__(self):
 #           ...
@@ -611,10 +650,10 @@ def operandclass(cls: type):
 #       def __add__(self, other):
 #           ...
 #
-# With code like this in place, calling e.g. :meth:`Operand.__add__`
-# will recurse into :attr:`priops2.add`, and the implementing
-# methods (here, :meth:`__neg__` and :meth:`__add__`) are registered
-# at the respective :class:`Priop` as implementations.
+# With code like this in place, calling e.g. :meth:`Operand.__add__` will
+# recurse into :attr:`priops2.add`, and the implementing methods (here,
+# :meth:`__neg__` and :meth:`__add__`) are registered at the respective
+# :class:`Priop` as implementations.
 #
 
 class Unary:
@@ -673,3 +712,22 @@ class ReverseBinary:
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
         return ReverseBinaryPriopCombinator(priop=self.priop)
+
+class CommutingBinary:
+    def __init__(self, priop: Priop, *,
+                 classB: type | None = None,
+                 classesB: tuple[type, ...] | None = None,
+                 mirrorClassA: bool | None = None):
+        self.priop = priop
+        self.classB = classB
+        self.classesB = classesB
+        self.mirrorClassA = mirrorClassA
+
+    def __call__(self, method: Callable[[Any, Any], Any]):
+        operator = NativeCommutingBinaryImplementation(
+            definition=method,
+            classB=self.classB, classesB=self.classesB,
+            mirrorClassA=self.mirrorClassA)
+        self.priop.register(operator)
+        operatorfinalisation.enqueue(operator)
+        return BinaryPriopCombinator(priop=self.priop)

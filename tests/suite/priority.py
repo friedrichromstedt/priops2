@@ -1,7 +1,7 @@
 # Developed since: August 2026
 
 import unittest
-from priops2 import Priop, Implementation
+from priops2 import Priop, UnaryImplementation, Binary
 
 
 class TopOperand:
@@ -11,21 +11,17 @@ class SubOperand(TopOperand):
     pass
 
 
-class TopImplementation(Implementation):
+class TopImplementation(UnaryImplementation):
     def __init__(self):
-        Implementation.__init__(self, 'top implementation',
-                                definition=lambda a: 1)
+        UnaryImplementation.__init__(self, 'top implementation',
+                                     definition=lambda a: 1,
+                                     classA=TopOperand)
 
-    def accepts(self, a):
-        return isinstance(a, TopOperand)
-
-class SubImplementation(Implementation):
+class SubImplementation(UnaryImplementation):
     def __init__(self):
-        Implementation.__init__(self, 'sub implementation',
-                                definition=lambda a: 2)
-
-    def accepts(self, a):
-        return isinstance(a, SubOperand)
+        UnaryImplementation.__init__(self, 'sub implementation',
+                                     definition=lambda a: 2,
+                                     classA=SubOperand)
 
 topimplementation = TopImplementation()
 subimplementation = SubImplementation()

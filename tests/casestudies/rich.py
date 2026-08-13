@@ -3,8 +3,8 @@
 import unittest
 from priops2 import \
     add, subtract, multiply, \
-    Implementation, Unary, operandclass, \
-    UnaryImplementation
+    Unary, operandclass, \
+    UnaryImplementation, BinaryImplementation
 
 
 # Define an implementation of :attr:`add.reduce` by a method  ...
@@ -30,7 +30,7 @@ subtract.reduce.register(SubtractReduce())
 
 
 # Define an implementation of :attr:`mutiply.reduce` part of an rich
-# :class:`Implementation` ...
+# :class:`BinaryImplementation` ...
 
 class MultiplyReduce(UnaryImplementation):
     def __init__(self, superordinate):
@@ -38,18 +38,13 @@ class MultiplyReduce(UnaryImplementation):
             self, 'reduce', definition=lambda a: 44,
             superordinate=superordinate, classA=Operand)
 
-class RichMultiplyImplementation(Implementation):
+class RichMultiplyImplementation(BinaryImplementation):
     def __init__(self):
-        Implementation.__init__(
+        BinaryImplementation.__init__(
             self, name='multiply',
             definition=lambda a, b: -1)
 
         self.reduce = MultiplyReduce(superordinate=self)
-
-    def accepts(self, *args, **kwargs):
-        # For the sake of this test, we do not need to calculate
-        # actual multiplications, only reductions:
-        return False
 
 multiply.register(RichMultiplyImplementation())
 
