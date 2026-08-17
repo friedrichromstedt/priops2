@@ -212,7 +212,7 @@ class UnaryImplementation(Operator[UnaryResponsible]):
                  definition: UnaryResponsible,
                  superordinate: Operator | None = None, *,
                  classA: type | None = None,
-                 classesA: tuple[type, ...] | None = None):
+                 classesA: tuple[()] | tuple[type, ...] | None = None):
         """ *classA* and *classesA* define the set of operands
         *accepted*.  *classA* is used to specify a singular class; a
         *tuple* of classes can be handed over by *classesA*.
@@ -251,9 +251,9 @@ class BinaryImplementation(Operator[BinaryResponsible]):
                  definition: BinaryResponsible,
                  superordinate: Operator | None = None, *,
                  classA: type | None = None,
-                 classesA: tuple[type, ...] | None = None,
+                 classesA: tuple[()] | tuple[type, ...] | None = None,
                  classB: type | None = None,
-                 classesB: tuple[type, ...] | None = None):
+                 classesB: tuple[()] | tuple[type, ...] | None = None):
         """ *classA* & *classesA* define the accepted *first*
         operands, *classB* & *classesB* pertain to the *second*
         operand. """
@@ -452,7 +452,7 @@ class NativeUnaryImplementation(Operator[UnaryResponsible]):
         Operator.__init__(
             self, name=f"<{definition} Native Unary Implementation>")
 
-        self.cls: type | tuple[()] = ()
+        self.cls: tuple[()] | type = ()
         self.definition = definition
 
     def responsible(self, *args, **kwargs) \
@@ -471,7 +471,7 @@ class NativeUnaryImplementation(Operator[UnaryResponsible]):
 class NativeBinaryImplementation(Operator[BinaryResponsible]):
     def __init__(self, definition: BinaryResponsible, *,
                  classB: type | None = None,
-                 classesB: tuple[type, ...] | None = None,
+                 classesB: tuple[()] | tuple[type, ...] | None = None,
                  mirror_classA: bool | None = None):
         """ With *mirror_classA* true, *classA* will be accepted for
         the second operand, additionally to the specifications via
@@ -482,13 +482,11 @@ class NativeBinaryImplementation(Operator[BinaryResponsible]):
 
         if classB is not None:
             classesB = (classB,)
-        if classesB is None:
-            classesB = ()
         if mirror_classA is None:
             mirror_classA = False
 
-        self.classA: type | tuple[()] = ()
-        self.classesB: tuple[type, ...] | tuple[()] = classesB
+        self.classA: tuple[()] | type = ()
+        self.classesB: tuple[()] | tuple[type, ...] | None = classesB
         self.mirror_classA: bool = mirror_classA
         self.definition = definition
 
@@ -504,7 +502,7 @@ class NativeBinaryImplementation(Operator[BinaryResponsible]):
 
         if self.mirror_classA and isinstance(b, self.classA):
             return self.definition
-        if isinstance(b, self.classesB):
+        if self.classesB is None or isinstance(b, self.classesB):
             return self.definition
 
     def finalise(self, cls: type):
@@ -515,7 +513,7 @@ class NativeReverseBinaryImplementation(
         Operator[BinaryResponsible]):
     def __init__(self, definition: BinaryResponsible, *,
                  classB: type | None = None,
-                 classesB: tuple[type, ...] | None = None,
+                 classesB: tuple[()] | tuple[type, ...] | None = None,
                  mirror_classA: bool | None = None):
         """ On :meth:`calculate` time, the arguments ``(a, b)`` handed over
         will be passed on to the *definition* as ``(b, a)``.
@@ -530,13 +528,11 @@ class NativeReverseBinaryImplementation(
 
         if classB is not None:
             classesB = (classB,)
-        if classesB is None:
-            classesB = ()
         if mirror_classA is None:
             mirror_classA = False
 
-        self.classA: type | tuple[()] = ()
-        self.classesB: tuple[type, ...] | tuple[()] = classesB
+        self.classA: tuple[()] | type = ()
+        self.classesB: tuple[()] | tuple[type, ...] | None = classesB
         self.mirror_classA: bool = mirror_classA
         self.revdefinition = lambda a, b: definition(b, a)
 
@@ -552,7 +548,7 @@ class NativeReverseBinaryImplementation(
 
         if self.mirror_classA and isinstance(a, self.classA):
             return self.revdefinition
-        if isinstance(a, self.classesB):
+        if self.classesB is None or isinstance(a, self.classesB):
             return self.revdefinition
 
         return None
@@ -691,7 +687,7 @@ class Unary:
 class Binary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
-                 classesB: tuple[type, ...] | None = None,
+                 classesB: tuple[()] | tuple[type, ...] | None = None,
                  mirror_classA: bool | None = None):
         self.priop = priop
         self.classB = classB
@@ -711,7 +707,7 @@ class Binary:
 class ReverseBinary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
-                 classesB: tuple[type, ...] | None = None,
+                 classesB: tuple[()] | tuple[type, ...] | None = None,
                  mirror_classA: bool | None = None):
         self.priop = priop
         self.classB = classB
@@ -731,7 +727,7 @@ class ReverseBinary:
 class CommutingBinary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
-                 classesB: tuple[type, ...] | None = None,
+                 classesB: tuple[()] | tuple[type, ...] | None = None,
                  mirror_classA: bool | None = None):
         self.priop = priop
         self.classB = classB
@@ -751,7 +747,7 @@ class CommutingBinary:
 class CommutingReverseBinary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
-                 classesB: tuple[type, ...] | None = None,
+                 classesB: tuple[()] | tuple[type, ...] | None = None,
                  mirror_classA: bool | None = None):
         self.priop = priop
         self.classB = classB
