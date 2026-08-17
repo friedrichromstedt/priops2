@@ -7,10 +7,9 @@ numpy bindings of ``priops2`` are *disabled* or *enabled*.
 Disabling the ``numpy``-related functionality can be useful in cases
 where the :class:`Operators` of :mod:`priops2` need to return
 ``NotImplemented`` in case that no responsible callable within
-``priops2`` was found the responsible amongst them could implement
-the operation.  Disabling the recursion into ``numpy`` comes with
-the expense of being limited to the algorithms registered within
-``priops2``.
+``priops2`` was found.  Disabling the recursion into ``numpy`` comes
+with the expense of being limited to the algorithms registered
+within ``priops2``.
 
 Use like this::
 

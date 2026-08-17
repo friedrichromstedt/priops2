@@ -23,6 +23,9 @@ class BinaryRichPriop(Priop[BinaryResponsible]):
             Priop(name='at', superordinate=self)
 
 class UnaryRichPriop(Priop[UnaryResponsible]):
+    """ Unary ufuncs exhibit only the :attr:`at` attribute, so does
+    :class:`UnaryRichtPriop`. """
+
     def __init__(self, name: str):
         Priop.__init__(self, name=name)
         self.at: Priop[BinaryResponsible] = \
@@ -30,8 +33,8 @@ class UnaryRichPriop(Priop[UnaryResponsible]):
 
 
 class BinaryVendorPriop(BinaryRichPriop):
-    """ This :class:`RichPriop` provides a :class:`RichPriop` hook
-    registered at *self* first, before all user-supplied
+    """ This :class:`RichPriop` provides a :class:`BinaryRichPriop`
+    hook registered at *self* first, before all user-supplied
     :class:`Operators`.  This :attr:`numpypriophook` remains *empty*
     until it is populated by the :class:`NumpyPriops` in
     :mod:`priops2.fornumpy`.  In this way, the numpy ufuncs are

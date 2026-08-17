@@ -87,9 +87,9 @@ class Operator[Responsible: Callable]:
     2.  Invoking its :meth:`implement` with the same arguments.
 
     While the first operation raises exceptions when the operation
-    cannot be invoked, the second one returns ``NotImplemented``.
-    Using :meth:`implement` is therefore suited to *implement*
-    Python operator overloads.
+    cannot be implemented, the second one returns ``NotImplemented``
+    in this case.  Using :meth:`implement` is therefore suited to
+    *implement* Python operator overloads.
 
     :meth:`Operator.responsible` is called when a callable
     *responsible* for implementing an operation is seeked for.
@@ -327,9 +327,11 @@ class Priop[Responsible: Callable](Operator[Responsible]):
     #
 
     def register(self, operator: Operator[Responsible]) -> None:
-        """When the :class:`Operator` given has subordinates with a
-        *name* equal to an subordinate of *self*, the *registration*
-        will recurse into this pair. """
+        """ For each subordinate of *self*, it is investigated if
+        *operator* has an subordinate with a *name* equal to the
+        name of the subordinate in *self*.  In this case, the
+        *registration* will recurse into this pair of subordinates.
+        """
 
         self.operators.insert(0, operator)
 
@@ -341,7 +343,7 @@ class Priop[Responsible: Callable](Operator[Responsible]):
 
     def responsible(self, *args, **kwargs) -> Responsible | None:
         """ Each :class:`Operator` registered is asked in turn for
-        an responsible callable, and the first one found in this way
+        a responsible callable, and the first one found in this way
         is returned. """
 
         for operator in self.operators:
@@ -436,10 +438,10 @@ class ReverseBinaryPriopCombinator:
                                               operand=instance)
 
 #
-# :class:`Implementations` for use with methods as the calculation
-# implementation ...
+# :class:`Operators` for use with methods as the calculation
+# implementation, most important with Python operator overloads ...
 #
-# These :class:`Implementations` need to be *finalised* by
+# These :class:`Operators` need to be *finalised* by
 # :meth:`finalise`.  This last step defines the class of the first
 # operand accepted.
 #
@@ -533,9 +535,9 @@ class NativeReverseBinaryImplementation(
         a)``.
 
         The first operand given via *args* is the *second* one for
-        the :attr:`callable`; the *first* argument for
-        :attr:`callable` is the *second* argument for
-        :meth:`accepts`. """
+        the :attr:`definition`; the *first* argument for
+        :attr:`definition` is the *second* argument for
+        :meth:`responsible`. """
 
         Operator.__init__(
             self,
@@ -605,6 +607,11 @@ class NativeCommutingBinaryImplementation\
 
 class NativeCommutingReverseBinaryImplementation(
         NativeReverseBinaryImplementation):
+    """ This class is identical to
+    :class:`NativeCommutingBinaryImplementation`, but is built on
+    top of :class:`NativeReverseBinaryImplementation`, not on
+    :class:`NativeBinaryImplementation. """
+
     def responsible(self, *args, **kwargs) \
             -> BinaryResponsible | None:
         if len(args) != 2 or len(kwargs) > 0:
@@ -627,7 +634,7 @@ class NativeCommutingReverseBinaryImplementation(
 #
 # Operator finalisation ...
 #
-# At definition time, the class holding a Python operator overloads
+# At definition time, the class holding a Python operator overload
 # cannot be ascertained, so we call :meth:`finalise` of the
 # corresponding :class:`Operator` objects with the holding class as
 # argument.
@@ -671,7 +678,8 @@ def operandclass(cls: type):
 #
 # Use like this:
 #
-#   @operandclass class Operand:
+#   @operandclass
+#   class Operand:
 #
 #       @Unary(priops2.negative)
 #       def __neg__(self):
@@ -699,7 +707,7 @@ class Unary:
 
     def __call__(self, method: UnaryResponsible) \
             -> UnaryPriopCombinator:
-        """ The function resulting from decoration is stored in
+        """ The instance resulting from decoration is stored in
         place of the decorated method. """
 
         operator = NativeUnaryImplementation(definition=method)
