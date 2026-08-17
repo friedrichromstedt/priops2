@@ -468,8 +468,8 @@ class NativeBinaryImplementation(Operator[BinaryResponsible]):
     def __init__(self, definition: BinaryResponsible, *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
-                 mirrorClassA: bool | None = None):
-        """ With *mirrorClassA* true, *classA* will be accepted for
+                 mirror_classA: bool | None = None):
+        """ With *mirror_classA* true, *classA* will be accepted for
         the second operand, additionally to the specifications via
         *classB* and *classesB*. """
 
@@ -480,12 +480,12 @@ class NativeBinaryImplementation(Operator[BinaryResponsible]):
             classesB = (classB,)
         if classesB is None:
             classesB = ()
-        if mirrorClassA is None:
-            mirrorClassA = False
+        if mirror_classA is None:
+            mirror_classA = False
 
         self.classA: type | tuple[()] = ()
         self.classesB: tuple[type, ...] | tuple[()] = classesB
-        self.mirrorClassA: bool = mirrorClassA
+        self.mirror_classA: bool = mirror_classA
         self.definition = definition
 
     def responsible(self, *args, **kwargs) \
@@ -498,7 +498,7 @@ class NativeBinaryImplementation(Operator[BinaryResponsible]):
         if not isinstance(a, self.classA):
             return None
 
-        if self.mirrorClassA and isinstance(b, self.classA):
+        if self.mirror_classA and isinstance(b, self.classA):
             return self.definition
         if isinstance(b, self.classesB):
             return self.definition
@@ -512,7 +512,7 @@ class NativeReverseBinaryImplementation(
     def __init__(self, definition: BinaryResponsible, *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
-                 mirrorClassA: bool | None = None):
+                 mirror_classA: bool | None = None):
         """ On :meth:`calculate` time, the arguments ``(a, b)`` handed over
         will be passed on to the *definition* as ``(b, a)``.
 
@@ -528,12 +528,12 @@ class NativeReverseBinaryImplementation(
             classesB = (classB,)
         if classesB is None:
             classesB = ()
-        if mirrorClassA is None:
-            mirrorClassA = False
+        if mirror_classA is None:
+            mirror_classA = False
 
         self.classA: type | tuple[()] = ()
         self.classesB: tuple[type, ...] | tuple[()] = classesB
-        self.mirrorClassA: bool = mirrorClassA
+        self.mirror_classA: bool = mirror_classA
         self.revdefinition = lambda a, b: definition(b, a)
 
     def responsible(self, *args, **kwargs) \
@@ -546,7 +546,7 @@ class NativeReverseBinaryImplementation(
         if not isinstance(b, self.classA):
             return None
 
-        if self.mirrorClassA and isinstance(a, self.classA):
+        if self.mirror_classA and isinstance(a, self.classA):
             return self.revdefinition
         if isinstance(a, self.classesB):
             return self.revdefinition
@@ -654,7 +654,7 @@ def operandclass(cls: type):
 #       def __neg__(self):
 #           ...
 #
-#       @Binary(priops2.add, mirrorClassA=True)
+#       @Binary(priops2.add, mirror_classA=True)
 #       def __add__(self, other):
 #           ...
 #
@@ -688,18 +688,18 @@ class Binary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
-                 mirrorClassA: bool | None = None):
+                 mirror_classA: bool | None = None):
         self.priop = priop
         self.classB = classB
         self.classesB = classesB
-        self.mirrorClassA = mirrorClassA
+        self.mirror_classA = mirror_classA
 
     def __call__(self, method: BinaryResponsible) \
             -> BinaryPriopCombinator:
         operator = NativeBinaryImplementation(
             definition=method,
             classB=self.classB, classesB=self.classesB,
-            mirrorClassA=self.mirrorClassA)
+            mirror_classA=self.mirror_classA)
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
         return BinaryPriopCombinator(priop=self.priop)
@@ -708,18 +708,18 @@ class ReverseBinary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
-                 mirrorClassA: bool | None = None):
+                 mirror_classA: bool | None = None):
         self.priop = priop
         self.classB = classB
         self.classesB = classesB
-        self.mirrorClassA = mirrorClassA
+        self.mirror_classA = mirror_classA
 
     def __call__(self, method: BinaryResponsible) \
             -> ReverseBinaryPriopCombinator:
         operator = NativeReverseBinaryImplementation(
             definition=method,
             classB=self.classB, classesB=self.classesB,
-            mirrorClassA=self.mirrorClassA)
+            mirror_classA=self.mirror_classA)
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
         return ReverseBinaryPriopCombinator(priop=self.priop)
@@ -728,18 +728,18 @@ class CommutingBinary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
-                 mirrorClassA: bool | None = None):
+                 mirror_classA: bool | None = None):
         self.priop = priop
         self.classB = classB
         self.classesB = classesB
-        self.mirrorClassA = mirrorClassA
+        self.mirror_classA = mirror_classA
 
     def __call__(self, method: Callable[[Any, Any], Any]) \
             -> BinaryPriopCombinator:
         operator = NativeCommutingBinaryImplementation(
             definition=method,
             classB=self.classB, classesB=self.classesB,
-            mirrorClassA=self.mirrorClassA)
+            mirror_classA=self.mirror_classA)
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
         return BinaryPriopCombinator(priop=self.priop)
@@ -748,18 +748,18 @@ class CommutingReverseBinary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
-                 mirrorClassA: bool | None = None):
+                 mirror_classA: bool | None = None):
         self.priop = priop
         self.classB = classB
         self.classesB = classesB
-        self.mirrorClassA = mirrorClassA
+        self.mirror_classA = mirror_classA
 
     def __call__(self, method: BinaryResponsible) \
             -> ReverseBinaryPriopCombinator:
         operator = NativeCommutingReverseBinaryImplementation(
             definition=method,
             classB=self.classB, classesB=self.classesB,
-            mirrorClassA=self.mirrorClassA)
+            mirror_classA=self.mirror_classA)
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
         return ReverseBinaryPriopCombinator(priop=self.priop)
