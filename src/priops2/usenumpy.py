@@ -2,14 +2,15 @@
 
 import threading
 
-""" This module provides ways for ``with:`` contexts wherein the numpy
-bindings of ``priops2`` are *disabled* or *enabled*.  Disabling the
-``numpy``-related functionality can be useful in cases where the
-:class:`Operators` of :mod:`priops2` need to return ``NotImplemented`` in
-case that no responsible callable within ``priops2`` was found the
-responsible amongst them could implement the operation.  Disabling the
-recursion into ``numpy`` comes with the expense of being limited to the
-algorithms registered within ``priops2``.
+""" This module provides ways for ``with:`` contexts wherein the
+numpy bindings of ``priops2`` are *disabled* or *enabled*.
+Disabling the ``numpy``-related functionality can be useful in cases
+where the :class:`Operators` of :mod:`priops2` need to return
+``NotImplemented`` in case that no responsible callable within
+``priops2`` was found the responsible amongst them could implement
+the operation.  Disabling the recursion into ``numpy`` comes with
+the expense of being limited to the algorithms registered within
+``priops2``.
 
 Use like this::
 
@@ -24,8 +25,8 @@ or::
 The ``with:`` block states are stored in a stack, so the mode of the
 previous context is restored when returning from a nested one.
 
-To define the default state outside of any related ``with:`` blocks, two
-functions :func:`priops2.usenumpy.default_enable` and
+To define the default state outside of any related ``with:`` blocks,
+two functions :func:`priops2.usenumpy.default_enable` and
 :func:`priops2.usenumpy.default_disable` are provided. """
 
 

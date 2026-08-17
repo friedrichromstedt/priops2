@@ -101,13 +101,13 @@ from .vendor import \
 from .usenumpy import activation
 
 #
-# Provide :class:`Operators` based on numpy ufuncs or their rich attributes
-# (like, e.g., :attr:`reduce`) ...
+# Provide :class:`Operators` based on numpy ufuncs or their rich
+# attributes (like, e.g., :attr:`reduce`) ...
 #
 
 def withbarrier(fn):
-    """ This is a decorator for :meth:`Operator.responsible` methods of
-    numpy-related :class:`Operators`.
+    """ This is a decorator for :meth:`Operator.responsible` methods
+    of numpy-related :class:`Operators`.
 
     When the current :class:`Venture` is in *numpy suppression
     mode*, ``None`` will be returned.
@@ -143,7 +143,8 @@ def withbarrier(fn):
 class UfuncReduceImplementation(Operator[UnaryResponsible]):
     def __init__(self, reduce: UnaryResponsible,
                  superordinate: BinaryUfuncImplementation):
-        Operator.__init__(self, 'reduce', superordinate=superordinate)
+        Operator.__init__(self, 'reduce',
+                          superordinate=superordinate)
         self.reduce = reduce
 
     @withbarrier
@@ -158,7 +159,8 @@ class UfuncReduceImplementation(Operator[UnaryResponsible]):
 class UfuncAccumulateImplementation(Operator[UnaryResponsible]):
     def __init__(self, accumulate: UnaryResponsible,
                  superordinate: BinaryUfuncImplementation):
-        Operator.__init__(self, 'accumulate', superordinate=superordinate)
+        Operator.__init__(self, 'accumulate',
+                          superordinate=superordinate)
         self.accumulate = accumulate
 
     @withbarrier
@@ -171,7 +173,8 @@ class UfuncAccumulateImplementation(Operator[UnaryResponsible]):
 class UfuncReduceatImplementation(Operator[BinaryResponsible]):
     def __init__(self, reduceat: BinaryResponsible,
                  superordinate: BinaryUfuncImplementation):
-        Operator.__init__(self, 'reduceat', superordinate=superordinate)
+        Operator.__init__(self, 'reduceat',
+                          superordinate=superordinate)
         self.reduceat = reduceat
 
     @withbarrier
@@ -186,7 +189,8 @@ class UfuncOuterImplementation(Operator[BinaryResponsible]):
     def __init__(self,
                  outer: BinaryResponsible,
                  superordinate: BinaryUfuncImplementation):
-        Operator.__init__(self, name='outer', superordinate=superordinate)
+        Operator.__init__(self, name='outer',
+                          superordinate=superordinate)
         self.outer = outer
 
     @withbarrier
@@ -200,7 +204,8 @@ class UnaryUfuncAtImplementation(Operator[BinaryResponsible]):
     def __init__(self,
                  at: BinaryResponsible,
                  superordinate: UnaryUfuncImplementation):
-        Operator.__init__(self, name='at', superordinate=superordinate)
+        Operator.__init__(self, name='at',
+                          superordinate=superordinate)
         self.at = at
 
     @withbarrier
@@ -213,7 +218,8 @@ class BinaryUfuncAtImplementation(Operator[TernaryResponsible]):
     def __init__(self,
                  at: TernaryResponsible,
                  superordinate: BinaryUfuncImplementation):
-        Operator.__init__(self, name='at', superordinate=superordinate)
+        Operator.__init__(self, name='at',
+                          superordinate=superordinate)
         self.at = at
 
     @withbarrier
@@ -499,20 +505,21 @@ class UnaryNumpyPriop(UnaryRichPriop):
 
 
 # class NumpyPriop[Responsible: Callable](RichPriop[Responsible]):
-#     """ The :class:`NumpyPriop` hands over the actual operation to a
-#     *vendor priop* provided, and hooks in an numpy ufunc-based
-#     :class:`Operator` at the :attr:`numpypriophook` :class:`RichPriop` of
-#     the vendor priop.
+#     """ The :class:`NumpyPriop` hands over the actual operation to
+#     a *vendor priop* provided, and hooks in an numpy ufunc-based
+#     :class:`Operator` at the :attr:`numpypriophook`
+#     :class:`RichPriop` of the vendor priop.
 
-#     In the :meth:`__array_ufunc__` method of :mod:`priops2`-aware operands,
-#     the :class:`NumpyPriops` defined here in :mod:`priops2.fornumpy` should
-#     be called.  This call will try all :mod:`priops2` implementations, but
-#     will not recurse back to the numpy ufunc under consideration.
+#     In the :meth:`__array_ufunc__` method of :mod:`priops2`-aware
+#     operands, the :class:`NumpyPriops` defined here in
+#     :mod:`priops2.fornumpy` should be called.  This call will try
+#     all :mod:`priops2` implementations, but will not recurse back
+#     to the numpy ufunc under consideration.
 
 #     When a :class:`RichPriop` from :mod:`priops2` is called, the
-#     corresponding numpy ufunc-based implementation will be tried *as the
-#     last resort*, as it might raise an exception like :class:`TypeError`.
-#     """
+#     corresponding numpy ufunc-based implementation will be tried
+#     *as the last resort*, as it might raise an exception like
+#     :class:`TypeError`.  """
 
 #     def __init__(self, numpyimplementation: Operator[Responsible],
 #                  vendorpriop: WithNumpyPriopHook[Responsible]):
