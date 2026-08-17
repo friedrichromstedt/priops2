@@ -1,6 +1,8 @@
 from .core import \
-    Priop, \
-    Unary, Binary, ReverseBinary, CommutingBinary, operandclass, \
+    Priop, operandclass, \
+    Unary, \
+        Binary, ReverseBinary, \
+        CommutingBinary, CommutingReverseBinary, \
     UnaryImplementation, BinaryImplementation, \
         CommutingBinaryImplementation
 

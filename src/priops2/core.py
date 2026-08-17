@@ -439,7 +439,10 @@ class ReverseBinaryPriopCombinator:
 type NativeImplementation = \
     NativeUnaryImplementation | \
     NativeBinaryImplementation | \
-    NativeReverseBinaryImplementation
+    NativeReverseBinaryImplementation | \
+    NativeCommutingBinaryImplementation | \
+    NativeCommutingReverseBinaryImplementation
+
 
 class NativeUnaryImplementation(Operator[UnaryResponsible]):
     """ An :class:`Operator` which is defined by the functionlity of a
@@ -463,6 +466,7 @@ class NativeUnaryImplementation(Operator[UnaryResponsible]):
 
     def finalise(self, cls: type):
         self.cls = cls
+
 
 class NativeBinaryImplementation(Operator[BinaryResponsible]):
     def __init__(self, definition: BinaryResponsible, *,
@@ -574,11 +578,11 @@ class NativeCommutingBinaryImplementation(NativeBinaryImplementation):
 
         (a, b) = args
 
-        definition = NativeBinaryImplementation.responsible(a, b)
+        definition = NativeBinaryImplementation.responsible(self, a, b)
         if definition is not None:
             return definition
 
-        reverse_definition = NativeBinaryImplementation.responsible(b, a)
+        reverse_definition = NativeBinaryImplementation.responsible(self, b, a)
         if reverse_definition is not None:
             return lambda B, A: reverse_definition(A, B)
 
@@ -592,12 +596,12 @@ class NativeCommutingReverseBinaryImplementation(
 
         (a, b) = args
 
-        definition = NativeReverseBinaryImplementation.responsible(a, b)
+        definition = NativeReverseBinaryImplementation.responsible(self, a, b)
         if definition is not None:
             return definition
 
         reverse_definition = \
-            NativeReverseBinaryImplementation.responsible(b, a)
+            NativeReverseBinaryImplementation.responsible(self, b, a)
         if reverse_definition is not None:
             return lambda B, A: reverse_definition(A, B)
 
