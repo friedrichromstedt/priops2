@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from typing import Self, Any
+from types import NotImplementedType
 from collections.abc import Callable
 import threading
 from flopa.sessions import Session, Participant
@@ -20,16 +21,16 @@ class Venture(Participant["Venture"]):
 
         self.numpysuppression_level = 0
 
-    def numpy_suppressed(self):
+    def numpy_suppressed(self) -> bool:
         """ Indicates if *numpy suppression* is enabled currently
         for the current :class:`Venture`. """
 
         return (self.numpysuppression_level > 0)
 
-    def suppress_numpy(self):
+    def suppress_numpy(self) -> None:
         self.numpysuppression_level += 1
 
-    def release_numpy(self):
+    def release_numpy(self) -> None:
         self.numpysuppression_level -= 1
         assert self.numpysuppression_level >= 0
 
@@ -73,7 +74,12 @@ numpy_suppression = NumpySuppression()
 # Operator and Priop definition ...
 #
 
-class Operator:
+type UnaryResponsible = Callable[[Any], Any]
+type BinaryResponsible = Callable[[Any, Any], Any]
+type TernaryResponsible = Callable[[Any, Any, Any], Any]
+
+
+class Operator[Responsible: Callable]:
     """ An :class:`Operator` is an object with a *name*, which can
     be asked to carry out a certain operation.  Two ways for this
     are declared:
@@ -156,13 +162,13 @@ class Operator:
 
     # Protocol components ...
 
-    def responsible(self, *args, **kwargs) -> Callable | None:
+    def responsible(self, *args, **kwargs) -> Responsible | None:
         """ Returns the callable responsible in carrying out the
         operation of *self* given the *args* and *kwargs*. """
 
         raise NotImplementedError("Purely virtual method called")
 
-    def calculate(self, *args, **kwargs):
+    def calculate(self, *args, **kwargs) -> Any:
         """ Performs an actual calculation.  This means, to *enter*
         a new :class:`Venture`, look for an *responsible* and calling
         it, if one has been found. """
@@ -176,7 +182,7 @@ class Operator:
 
     # Use of the protocol components ...
 
-    def __call__(self, *args, **kwargs):
+    def __call__(self, *args, **kwargs) -> Any:
         """ *Calling* an :class:`Operator` attempts to *perform* the
         calculation (by :meth:`calculate`), and raises a
         :class:`TypeError` if is wasn't possible to implement the
@@ -188,7 +194,7 @@ class Operator:
                 f"'{self.description}': Not implemented")
         return result
 
-    def implement(self, *args, **kwargs):
+    def implement(self, *args, **kwargs) -> Any:
         """ The *implementation* of an Operation just hands over to
         :meth:`calculate`, and returns its outcome as-is.  This
         means, that ``NotImplemented`` will be returned in case that
@@ -197,44 +203,13 @@ class Operator:
         return self.calculate(*args, **kwargs)
 
 
-# class Implementation(Operator):
-#     """ An :class:`Implementation` defines the implementation of an
-#     operation by a *definition* callable.  It features
-#     :meth:`accept`, which should return ``True`` in case the
-#     *definition* is applicable, i.e., that it *accepts* the
-#     arguments. """
-
-#     def __init__(self, name: str, definition: Callable,
-#                  superordinate: Operator | None = None):
-#         Operator.__init__(self, name=name,
-#                           superordinate=superordinate)
-#         self.definition = definition
-
-#     def __repr__(self):
-#         return f"<'{self.description}' Implementation>"
-
-#     def accepts(self, *args, **kwargs):
-#         """ This method defines whether it is possible to calculate
-#         some result from the given arguments (including the
-#         possibility of ``NotImplemented``) without raising an
-#         exception, or if the :class:`Implementation` is not in
-#         charge of it.  This method is meant to be overridden by
-#         actual :class:`Implementations`. """
-
-#         return True
-
-#     def responsible(self, *args, **kwargs):
-#         if self.accepts(*args, **kwargs):
-#             return self.definition
-
-
-class UnaryImplementation(Operator):
+class UnaryImplementation(Operator[UnaryResponsible]):
     """ An :class:`UnaryImplementation` is an :class:`Operator` for a
     unary *definition* callable.  It recognises the single argument it can
     accept based on the *type* of this argument. """
 
     def __init__(self, name: str,
-                 definition: Callable[[Any], Any],
+                 definition: UnaryResponsible,
                  superordinate: Operator | None = None, *,
                  classA: type | None = None,
                  classesA: tuple[type, ...] | None = None):
@@ -251,7 +226,8 @@ class UnaryImplementation(Operator):
         self.classesA = classesA
         self.definition = definition
 
-    def responsible(self, *args, **kwargs):
+    def responsible(self, *args, **kwargs) \
+            -> UnaryResponsible | None:
         if len(args) != 1 or len(kwargs) > 0:
             return None
 
@@ -266,13 +242,13 @@ class UnaryImplementation(Operator):
         return self.definition
 
 
-class BinaryImplementation(Operator):
+class BinaryImplementation(Operator[BinaryResponsible]):
     """ A :class:`BinaryImplementation` accepts exactly two
     positional arguments.  The *acceptance* decision is based on the
     *operand types*. """
 
     def __init__(self, name: str,
-                 definition: Callable[[Any, Any], Any],
+                 definition: BinaryResponsible,
                  superordinate: Operator | None = None, *,
                  classA: type | None = None,
                  classesA: tuple[type, ...] | None = None,
@@ -291,7 +267,8 @@ class BinaryImplementation(Operator):
         (self.classesA, self.classesB) = (classesA, classesB)
         self.definition = definition
 
-    def responsible(self, *args, **kwargs):
+    def responsible(self, *args, **kwargs) \
+            -> BinaryResponsible | None:
         if len(args) != 2 or len(kwargs) > 0:
             return None
 
@@ -308,7 +285,8 @@ class CommutingBinaryImplementation(BinaryImplementation):
     :class:`BinaryImplementation` which accepts its arguments also *in
     reverse order*. """
 
-    def responsible(self, *args, **kwargs):
+    def responsible(self, *args, **kwargs) \
+            -> BinaryResponsible | None:
         if len(args) != 2 or len(kwargs) > 0:
             return None
 
@@ -322,7 +300,7 @@ class CommutingBinaryImplementation(BinaryImplementation):
             return lambda B, A: reverse_definition(A, B)
 
 
-class Priop(Operator):
+class Priop[Responsible: Callable](Operator[Responsible]):
     """ A :class:`Priop` is an :class:`Operator`, which is defined
     by a set of associated other :class:`Operators`.
 
@@ -331,7 +309,7 @@ class Priop(Operator):
     def __init__(self, name: str,
                  superordinate: Operator | None = None):
         Operator.__init__(self, name, superordinate)
-        self.operators: list[Operator] = []
+        self.operators: list[Operator[Responsible]] = []
 
     def __repr__(self):
         return f"<'{self.description}' Priop>"
@@ -340,7 +318,7 @@ class Priop(Operator):
     # Registration ...
     #
 
-    def register(self, operator: Operator):
+    def register(self, operator: Operator[Responsible]) -> None:
         """When the :class:`Operator` given has subordinates with a *name*
         equal to an subordinate of *self*, the *registration* will recurse
         into this pair. """
@@ -353,13 +331,13 @@ class Priop(Operator):
             if suboperator is not None:
                 subordinate.register(suboperator)
 
-    def responsible(self, *args, **kwargs) -> Callable | None:
+    def responsible(self, *args, **kwargs) -> Responsible | None:
         """ Each :class:`Operator` registered is asked in turn for
         an responsible callable, and the first one found in this way
         is returned. """
 
         for operator in self.operators:
-            responsible: Callable | None = \
+            responsible: Responsible | None = \
                 operator.responsible(*args, **kwargs)
             if responsible is not None:
                 return responsible
@@ -373,11 +351,13 @@ class UnaryPriopCallComposer:
     handing over the *operand* stored on initialisation time to the
     :class:`Priop` stored. """
 
-    def __init__(self, priop: Priop, operand):
+    def __init__(self,
+                 priop: Priop[UnaryResponsible],
+                 operand: Any):
         self.priop = priop
         self.operand = operand
 
-    def __call__(self):
+    def __call__(self) -> Any:
         return self.priop.implement(self.operand)
 
 class BinaryPriopCallComposer:
@@ -387,11 +367,13 @@ class BinaryPriopCallComposer:
     :meth:`__call__` is used together with the stored operand to
     call the :class:`Priop`."""
 
-    def __init__(self, priop: Priop, operand):
+    def __init__(self,
+                 priop: Priop[BinaryResponsible],
+                 operand: Any):
         self.priop = priop
         self.operand = operand
 
-    def __call__(self, other):
+    def __call__(self, other) -> Any:
         return self.priop.implement(self.operand, other)
 
 class ReverseBinaryPriopCallComposer:
@@ -399,11 +381,11 @@ class ReverseBinaryPriopCallComposer:
     as the :class:`BinaryPriopCallComposer`, just that the two
     operands for :meth:`Priop.implement` are reversed. """
 
-    def __init__(self, priop: Priop, operand):
+    def __init__(self, priop: Priop[BinaryResponsible], operand):
         self.priop = priop
         self.operand = operand
 
-    def __call__(self, other):
+    def __call__(self, other) -> Any:
         return self.priop.implement(other, self.operand)
 
 #
@@ -417,10 +399,10 @@ class ReverseBinaryPriopCallComposer:
 #
 
 class UnaryPriopCombinator:
-    def __init__(self, priop: Priop):
+    def __init__(self, priop: Priop[UnaryResponsible]):
         self.priop = priop
 
-    def __get__(self, instance, owner):
+    def __get__(self, instance: Any, owner: type):
         return UnaryPriopCallComposer(priop=self.priop,
                                       operand=instance)
 
@@ -430,7 +412,7 @@ class BinaryPriopCombinator:
     it returns the :class:`BinaryPriopCallComposer` which can be
     called with the original arguments. """
 
-    def __init__(self, priop: Priop):
+    def __init__(self, priop: Priop[BinaryResponsible]):
         self.priop = priop
 
     def __get__(self, instance, owner):
@@ -438,7 +420,7 @@ class BinaryPriopCombinator:
                                        operand=instance)
 
 class ReverseBinaryPriopCombinator:
-    def __init__(self, priop: Priop):
+    def __init__(self, priop: Priop[BinaryResponsible]):
         self.priop = priop
 
     def __get__(self, instance, owner):
@@ -459,18 +441,19 @@ type NativeImplementation = \
     NativeBinaryImplementation | \
     NativeReverseBinaryImplementation
 
-class NativeUnaryImplementation(Operator):
+class NativeUnaryImplementation(Operator[UnaryResponsible]):
     """ An :class:`Operator` which is defined by the functionlity of a
     specific callable taking one single argument. """
 
-    def __init__(self, definition: Callable[[Any], Any]):
+    def __init__(self, definition: UnaryResponsible):
         Operator.__init__(
             self, name=f"<{definition} Native Unary Implementation>")
 
         self.cls: type | tuple[()] = ()
         self.definition = definition
 
-    def responsible(self, *args, **kwargs):
+    def responsible(self, *args, **kwargs) \
+            -> UnaryResponsible | None:
         if len(args) != 1 or len(kwargs) > 0:
             return None
 
@@ -481,8 +464,8 @@ class NativeUnaryImplementation(Operator):
     def finalise(self, cls: type):
         self.cls = cls
 
-class NativeBinaryImplementation(Operator):
-    def __init__(self, definition: Callable[[Any, Any], Any], *,
+class NativeBinaryImplementation(Operator[BinaryResponsible]):
+    def __init__(self, definition: BinaryResponsible, *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
@@ -505,7 +488,8 @@ class NativeBinaryImplementation(Operator):
         self.mirrorClassA: bool = mirrorClassA
         self.definition = definition
 
-    def responsible(self, *args, **kwargs):
+    def responsible(self, *args, **kwargs) \
+            -> BinaryResponsible | None:
         if len(args) != 2 or len(kwargs) > 0:
             return None
 
@@ -523,8 +507,9 @@ class NativeBinaryImplementation(Operator):
         self.classA = cls
 
 
-class NativeReverseBinaryImplementation(Operator):
-    def __init__(self, definition: Callable[[Any, Any], Any], *,
+class NativeReverseBinaryImplementation(
+        Operator[BinaryResponsible]):
+    def __init__(self, definition: BinaryResponsible, *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
@@ -551,7 +536,8 @@ class NativeReverseBinaryImplementation(Operator):
         self.mirrorClassA: bool = mirrorClassA
         self.revdefinition = lambda a, b: definition(b, a)
 
-    def responsible(self, *args, **kwargs):
+    def responsible(self, *args, **kwargs) \
+            -> BinaryResponsible | None:
         if len(args) != 2 or len(kwargs) > 0:
             return None
 
@@ -565,7 +551,7 @@ class NativeReverseBinaryImplementation(Operator):
         if isinstance(a, self.classesB):
             return self.revdefinition
 
-        return False
+        return None
 
     def finalise(self, cls: type):
         self.classA = cls
@@ -581,7 +567,8 @@ class NativeCommutingBinaryImplementation(NativeBinaryImplementation):
     returned, which hands over the operands *in reverse order* to the
     definition. """
 
-    def responsible(self, *args, **kwargs):
+    def responsible(self, *args, **kwargs) \
+            -> BinaryResponsible | None:
         if len(args) != 2 or len(kwargs) > 0:
             return None
 
@@ -598,7 +585,8 @@ class NativeCommutingBinaryImplementation(NativeBinaryImplementation):
 
 class NativeCommutingReverseBinaryImplementation(
         NativeReverseBinaryImplementation):
-    def responsible(self, *args, *kwargs):
+    def responsible(self, *args, **kwargs) \
+            -> BinaryResponsible | None:
         if len(args) != 2 or len(kwargs) > 0:
             return None
 
@@ -628,14 +616,16 @@ class OperatorFinalisation:
                 # {thread ident: items to finalise}
 
     def enqueue(self, operator: NativeImplementation):
-        ident = threading.current_thread().ident
+        ident: int | None = threading.current_thread().ident
         assert ident is not None
 
         self.waitinglists.setdefault(ident, [])
         self.waitinglists[ident].append(operator)
 
     def pop(self):
-        ident = threading.current_thread().ident
+        ident: int | None = threading.current_thread().ident
+        assert ident is not None
+
         if ident in self.waitinglists:
             return self.waitinglists.pop(ident)
         else:
@@ -681,10 +671,11 @@ class Unary:
     that :class:`Priop`.  The *decorated function* in turn is
     *registered* at the :class:`Priop`. """
 
-    def __init__(self, priop: Priop):
+    def __init__(self, priop: Priop[UnaryResponsible]):
         self.priop = priop
 
-    def __call__(self, method: Callable[[Any], Any]):
+    def __call__(self, method: UnaryResponsible) \
+            -> UnaryPriopCombinator:
         """ The function resulting from decoration is stored in
         place of the decorated method. """
 
@@ -694,7 +685,7 @@ class Unary:
         return UnaryPriopCombinator(priop=self.priop)
 
 class Binary:
-    def __init__(self, priop: Priop, *,
+    def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
@@ -703,7 +694,8 @@ class Binary:
         self.classesB = classesB
         self.mirrorClassA = mirrorClassA
 
-    def __call__(self, method: Callable[[Any, Any], Any]):
+    def __call__(self, method: BinaryResponsible) \
+            -> BinaryPriopCombinator:
         operator = NativeBinaryImplementation(
             definition=method,
             classB=self.classB, classesB=self.classesB,
@@ -713,7 +705,7 @@ class Binary:
         return BinaryPriopCombinator(priop=self.priop)
 
 class ReverseBinary:
-    def __init__(self, priop: Priop, *,
+    def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
@@ -722,7 +714,8 @@ class ReverseBinary:
         self.classesB = classesB
         self.mirrorClassA = mirrorClassA
 
-    def __call__(self, method: Callable[[Any, Any], Any]):
+    def __call__(self, method: BinaryResponsible) \
+            -> ReverseBinaryPriopCombinator:
         operator = NativeReverseBinaryImplementation(
             definition=method,
             classB=self.classB, classesB=self.classesB,
@@ -732,7 +725,7 @@ class ReverseBinary:
         return ReverseBinaryPriopCombinator(priop=self.priop)
 
 class CommutingBinary:
-    def __init__(self, priop: Priop, *,
+    def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
@@ -741,7 +734,8 @@ class CommutingBinary:
         self.classesB = classesB
         self.mirrorClassA = mirrorClassA
 
-    def __call__(self, method: Callable[[Any, Any], Any]):
+    def __call__(self, method: Callable[[Any, Any], Any]) \
+            -> BinaryPriopCombinator:
         operator = NativeCommutingBinaryImplementation(
             definition=method,
             classB=self.classB, classesB=self.classesB,
@@ -751,7 +745,7 @@ class CommutingBinary:
         return BinaryPriopCombinator(priop=self.priop)
 
 class CommutingReverseBinary:
-    def __init__(self, priop: Priop, *,
+    def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
                  classesB: tuple[type, ...] | None = None,
                  mirrorClassA: bool | None = None):
@@ -760,7 +754,8 @@ class CommutingReverseBinary:
         self.classesB = classesB
         self.mirrorClassA = mirrorClassA
 
-    def __call__(sel,f method: Callabel[[Any, Any], Any]):
+    def __call__(self, method: BinaryResponsible) \
+            -> ReverseBinaryPriopCombinator:
         operator = NativeCommutingReverseBinaryImplementation(
             definition=method,
             classB=self.classB, classesB=self.classesB,

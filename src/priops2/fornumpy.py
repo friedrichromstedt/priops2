@@ -4,9 +4,13 @@ from typing import Any
 from collections.abc import Callable
 import numpy
 from .core import \
-    Operator, UnaryImplementation, BinaryImplementation, \
-    numpy_suppression, venturesession
-from .vendor import RichPriop, VendorPriop, \
+    Operator, Priop, \
+    UnaryImplementation, BinaryImplementation, \
+    numpy_suppression, venturesession, \
+    UnaryResponsible, BinaryResponsible, TernaryResponsible
+from .vendor import \
+    BinaryRichPriop, UnaryRichPriop, \
+    BinaryVendorPriop, UnaryVendorPriop, \
     add as vendoradd, \
     subtract as vendorsubtract, \
     multiply as vendormultiply, \
@@ -136,9 +140,9 @@ def withbarrier(fn):
 # attributes of numpy ufuncs ...
 #
 
-class UfuncReduceImplementation(Operator):
-    def __init__(self, reduce: Callable[[Any], Any],
-                 superordinate: BinaryUfuncImplemetation):
+class UfuncReduceImplementation(Operator[UnaryResponsible]):
+    def __init__(self, reduce: UnaryResponsible,
+                 superordinate: BinaryUfuncImplementation):
         Operator.__init__(self, 'reduce', superordinate=superordinate)
         self.reduce = reduce
 
@@ -151,8 +155,8 @@ class UfuncReduceImplementation(Operator):
             return self.reduce
 
 
-class UfuncAccumulateImplementation(Operator):
-    def __init__(self, accumulate: Callable[[Any], Any],
+class UfuncAccumulateImplementation(Operator[UnaryResponsible]):
+    def __init__(self, accumulate: UnaryResponsible,
                  superordinate: BinaryUfuncImplementation):
         Operator.__init__(self, 'accumulate', superordinate=superordinate)
         self.accumulate = accumulate
@@ -164,8 +168,8 @@ class UfuncAccumulateImplementation(Operator):
             return self.accumulate
 
 
-class UfuncReduceatImplementation(Operator):
-    def __init__(self, reduceat: Callable[[Any, Any], Any],
+class UfuncReduceatImplementation(Operator[BinaryResponsible]):
+    def __init__(self, reduceat: BinaryResponsible,
                  superordinate: BinaryUfuncImplementation):
         Operator.__init__(self, 'reduceat', superordinate=superordinate)
         self.reduceat = reduceat
@@ -178,9 +182,9 @@ class UfuncReduceatImplementation(Operator):
             return self.reduceat
 
 
-class UfuncOuterImplementation(Operator):
+class UfuncOuterImplementation(Operator[BinaryResponsible]):
     def __init__(self,
-                 outer: Callable[[Any, Any], Any],
+                 outer: BinaryResponsible,
                  superordinate: BinaryUfuncImplementation):
         Operator.__init__(self, name='outer', superordinate=superordinate)
         self.outer = outer
@@ -192,9 +196,9 @@ class UfuncOuterImplementation(Operator):
             return self.outer
 
 
-class UnaryUfuncAtImplementation(Operator):
+class UnaryUfuncAtImplementation(Operator[BinaryResponsible]):
     def __init__(self,
-                 at: Callable[[Any, Any], Any],
+                 at: BinaryResponsible,
                  superordinate: UnaryUfuncImplementation):
         Operator.__init__(self, name='at', superordinate=superordinate)
         self.at = at
@@ -205,9 +209,9 @@ class UnaryUfuncAtImplementation(Operator):
             return self.at
 
 
-class BinaryUfuncAtImplementation(Operator):
+class BinaryUfuncAtImplementation(Operator[TernaryResponsible]):
     def __init__(self,
-                 at: Callable[[Any, Any, Any], Any],
+                 at: TernaryResponsible,
                  superordinate: BinaryUfuncImplementation):
         Operator.__init__(self, name='at', superordinate=superordinate)
         self.at = at
@@ -222,7 +226,7 @@ class BinaryUfuncAtImplementation(Operator):
 # numpy ufuncs ...
 #
 
-class BinaryUfuncImplementation(Operator):
+class BinaryUfuncImplementation(Operator[BinaryResponsible]):
     def __init__(self, ufunc: numpy.ufunc):
         Operator.__init__(
             self, name=f"<{ufunc} Binary Ufunc Implementation>")
@@ -252,7 +256,7 @@ class BinaryUfuncImplementation(Operator):
             return self.ufunc
 
 
-class UnaryUfuncImplementation(Operator):
+class UnaryUfuncImplementation(Operator[UnaryResponsible]):
     """ Different from :class:`BinaryUfuncImplementations`,
     :class:`UnaryUfuncImplementations` define only the :attr:`at`
     subordinate :class:`Operator`. """
@@ -458,213 +462,246 @@ numpytruncimplementation = \
     UnaryUfuncImplementation(ufunc=numpy.trunc)
 
 #
-# Defining the :mod:`fornumpy`-level :class:`RichPriop` ...
+# Defining the :mod:`fornumpy`-level :class:`{Binary,
+# Unary}RichPriop` ...
 #
 
-class NumpyPriop(RichPriop):
-    """ The :class:`NumpyPriop` hands over the actual operation to a
-    *vendor priop* provided, and hooks in an numpy ufunc-based
-    :class:`Operator` at the :attr:`numpypriophook` :class:`RichPriop` of
-    the vendor priop.
-
-    In the :meth:`__array_ufunc__` method of :mod:`priops2`-aware operands,
-    the :class:`NumpyPriops` defined here in :mod:`priops2.fornumpy` should
-    be called.  This call will try all :mod:`priops2` implementations, but
-    will not recurse back to the numpy ufunc under consideration.
-
-    When a :class:`RichPriop` from :mod:`priops2` is called, the
-    corresponding numpy ufunc-based implementation will be tried *as the
-    last resort*, as it might raise an exception like :class:`TypeError`.
-    """
-
-    def __init__(self, numpyimplementation: Implementation,
-                 vendorpriop: VendorPriop):
-        RichPriop.__init__(
-            self, name=f"{numpyimplementation.name} Numpy Priop")
+class BinaryNumpyPriop(BinaryRichPriop):
+    def __init__(self,
+                 numpyimplementation: Operator[BinaryResponsible],
+                 vendorpriop: BinaryVendorPriop):
+        BinaryRichPriop.__init__(
+            self, name=f"<{numpyimplementation.name} Numpy Priop>")
 
         self.register(vendorpriop)
         vendorpriop.numpypriophook.register(numpyimplementation)
-            # These two calls recurse into the subordinate
-            # :class:`Operators`.
 
     def responsible(self, *args, **kwargs):
         with numpy_suppression:
-            return RichPriop.responsible(self, *args, **kwargs)
+            return BinaryRichPriop.responsible(
+                self, *args, **kwargs)
 
 
-add = NumpyPriop(
+class UnaryNumpyPriop(UnaryRichPriop):
+    def __init__(self,
+                 numpyimplementation: Operator[UnaryResponsible],
+                 vendorpriop: UnaryVendorPriop):
+        UnaryRichPriop.__init__(
+            self, name=f"<{numpyimplementation.name} Numpy Priop>")
+
+        self.register(vendorpriop)
+        vendorpriop.numpypriophook.register(numpyimplementation)
+
+    def responsible(self, *args, **kwargs):
+        with numpy_suppression:
+            return UnaryRichPriop.responsible(
+                self, *args, **kwargs)
+
+
+# class NumpyPriop[Responsible: Callable](RichPriop[Responsible]):
+#     """ The :class:`NumpyPriop` hands over the actual operation to a
+#     *vendor priop* provided, and hooks in an numpy ufunc-based
+#     :class:`Operator` at the :attr:`numpypriophook` :class:`RichPriop` of
+#     the vendor priop.
+
+#     In the :meth:`__array_ufunc__` method of :mod:`priops2`-aware operands,
+#     the :class:`NumpyPriops` defined here in :mod:`priops2.fornumpy` should
+#     be called.  This call will try all :mod:`priops2` implementations, but
+#     will not recurse back to the numpy ufunc under consideration.
+
+#     When a :class:`RichPriop` from :mod:`priops2` is called, the
+#     corresponding numpy ufunc-based implementation will be tried *as the
+#     last resort*, as it might raise an exception like :class:`TypeError`.
+#     """
+
+#     def __init__(self, numpyimplementation: Operator[Responsible],
+#                  vendorpriop: WithNumpyPriopHook[Responsible]):
+#         RichPriop.__init__(
+#             self, name=f"{numpyimplementation.name} Numpy Priop")
+
+#         self.register(vendorpriop)
+#         vendorpriop.numpypriophook.register(numpyimplementation)
+#             # These two calls recurse into the subordinate
+#             # :class:`Operators`.
+
+#     def responsible(self, *args, **kwargs):
+#         with numpy_suppression:
+#             return RichPriop.responsible(self, *args, **kwargs)
+
+
+add = BinaryNumpyPriop(
     numpyaddimplementation, vendoradd)
-subtract = NumpyPriop(
+subtract = BinaryNumpyPriop(
     numpysubtractimplementation, vendorsubtract)
-multiply = NumpyPriop(
+multiply = BinaryNumpyPriop(
     numpymultiplyimplementation, vendormultiply)
-matmul = NumpyPriop(
+matmul = BinaryNumpyPriop(
     numpymatmulimplementation, vendormatmul)
-divide = NumpyPriop(
+divide = BinaryNumpyPriop(
     numpydivideimplementation, vendordivide)
-logaddexp = NumpyPriop(
+logaddexp = BinaryNumpyPriop(
     numpylogaddexpimplementation, vendorlogaddexp)
-logaddexp2 = NumpyPriop(
+logaddexp2 = BinaryNumpyPriop(
     numpylogaddexp2implementation, vendorlogaddexp2)
-truedivide = NumpyPriop(
+truedivide = BinaryNumpyPriop(
     numpytruedivideimplementation, vendortruedivide)
-floordivide = NumpyPriop(
+floordivide = BinaryNumpyPriop(
     numpyfloordivideimplementation, vendorfloordivide)
-negative = NumpyPriop(
+negative = UnaryNumpyPriop(
     numpynegativeimplementation, vendornegative)
-positive = NumpyPriop(
+positive = UnaryNumpyPriop(
     numpypositiveimplementation, vendorpositive)
-power = NumpyPriop(
+power = BinaryNumpyPriop(
     numpypowerimplementation, vendorpower)
-floatpower = NumpyPriop(
+floatpower = BinaryNumpyPriop(
     numpyfloatpowerimplementation, vendorfloatpower)
-remainder = NumpyPriop(
+remainder = BinaryNumpyPriop(
     numpyremainderimplementation, vendorremainder)
 mod = remainder
-fmod = NumpyPriop(
+fmod = BinaryNumpyPriop(
     numpyfmodimplementation, vendorfmod)
-divmod = NumpyPriop(
+divmod = BinaryNumpyPriop(
     numpydivmodimplementation, vendordivmod)
-absolute = NumpyPriop(
+absolute = UnaryNumpyPriop(
     numpyabsoluteimplementation, vendorabsolute)
-fabs = NumpyPriop(
+fabs = UnaryNumpyPriop(
     numpyfabsimplementation, vendorfabs)
-rint = NumpyPriop(
+rint = UnaryNumpyPriop(
     numpyrintimplementation, vendorrint)
-sign = NumpyPriop(
+sign = UnaryNumpyPriop(
     numpysignimplementation, vendorsign)
-heaviside = NumpyPriop(
+heaviside = BinaryNumpyPriop(
     numpyheavisideimplementation, vendorheaviside)
-conjugate = NumpyPriop(
+conjugate = UnaryNumpyPriop(
     numpyconjugateimplementation, vendorconjugate)
 conj = conjugate
-exp = NumpyPriop(
+exp = UnaryNumpyPriop(
     numpyexpimplementation, vendorexp)
-exp2 = NumpyPriop(
+exp2 = UnaryNumpyPriop(
     numpyexp2implementation, vendorexp2)
-log = NumpyPriop(
+log = UnaryNumpyPriop(
     numpylogimplementation, vendorlog)
-log2 = NumpyPriop(
+log2 = UnaryNumpyPriop(
     numpylog2implementation, vendorlog2)
-log10 = NumpyPriop(
+log10 = UnaryNumpyPriop(
     numpylog10implementation, vendorlog10)
-expm1 = NumpyPriop(
+expm1 = UnaryNumpyPriop(
     numpyexpm1implementation, vendorexpm1)
-sqrt = NumpyPriop(
+sqrt = UnaryNumpyPriop(
     numpysqrtimplementation, vendorsqrt)
-square = NumpyPriop(
+square = UnaryNumpyPriop(
     numpysquareimplementation, vendorsquare)
-cbrt = NumpyPriop(
+cbrt = UnaryNumpyPriop(
     numpycbrtimplementation, vendorcbrt)
-reciprocal = NumpyPriop(
+reciprocal = UnaryNumpyPriop(
     numpyreciprocalimplementation, vendorreciprocal)
-gcd = NumpyPriop(
+gcd = BinaryNumpyPriop(
     numpygcdimplementation, vendorgcd)
-lcm = NumpyPriop(
+lcm = BinaryNumpyPriop(
     numpylcmimplementation, vendorlcm)
 
-sin = NumpyPriop(
+sin = UnaryNumpyPriop(
     numpysinimplementation, vendorsin)
-cos = NumpyPriop(
+cos = UnaryNumpyPriop(
     numpycosimplementation, vendorcos)
-tan = NumpyPriop(
+tan = UnaryNumpyPriop(
     numpytanimplementation, vendortan)
-arcsin = NumpyPriop(
+arcsin = UnaryNumpyPriop(
     numpyarcsinimplementation, vendorarcsin)
-arccos = NumpyPriop(
+arccos = UnaryNumpyPriop(
     numpyarccosimplementation, vendorarccos)
-arctan = NumpyPriop(
+arctan = UnaryNumpyPriop(
     numpyarctanimplementation, vendorarctan)
-arctan2 = NumpyPriop(
+arctan2 = BinaryNumpyPriop(
     numpyarctan2implementation, vendorarctan2)
-hypot = NumpyPriop(
+hypot = BinaryNumpyPriop(
     numpyhypotimplementation, vendorhypot)
-sinh = NumpyPriop(
+sinh = UnaryNumpyPriop(
     numpysinhimplementation, vendorsinh)
-cosh = NumpyPriop(
+cosh = UnaryNumpyPriop(
     numpycoshimplementation, vendorcosh)
-tanh = NumpyPriop(
+tanh = UnaryNumpyPriop(
     numpytanhimplementation, vendortanh)
-arcsinh = NumpyPriop(
+arcsinh = UnaryNumpyPriop(
     numpyarcsinhimplementation, vendorarcsinh)
-arccosh = NumpyPriop(
+arccosh = UnaryNumpyPriop(
     numpyarccoshimplementation, vendorarccosh)
-arctanh = NumpyPriop(
+arctanh = UnaryNumpyPriop(
     numpyarctanhimplementation, vendorarctanh)
-deg2rad = NumpyPriop(
+deg2rad = UnaryNumpyPriop(
     numpydeg2radimplementation, vendordeg2rad)
-rad2deg = NumpyPriop(
+rad2deg = UnaryNumpyPriop(
     numpyrad2degimplementation, vendorrad2deg)
 radians = deg2rad
 degrees = rad2deg
 
-bitwise_and = NumpyPriop(
+bitwise_and = BinaryNumpyPriop(
     numpybitwiseandimplementation, vendorbitwiseand)
-bitwise_or = NumpyPriop(
+bitwise_or = BinaryNumpyPriop(
     numpybitwiseorimplementation, vendorbitwiseor)
-bitwise_xor = NumpyPriop(
+bitwise_xor = BinaryNumpyPriop(
     numpybitwisexorimplementation, vendorbitwisexor)
-invert = NumpyPriop(
+invert = UnaryNumpyPriop(
     numpyinvertimplementation, vendorinvert)
-left_shift = NumpyPriop(
+left_shift = BinaryNumpyPriop(
     numpyleftshiftimplementation, vendorleftshift)
-right_shift = NumpyPriop(
+right_shift = BinaryNumpyPriop(
     numpyrightshiftimplementation, vendorrightshift)
 
-greater = NumpyPriop(
+greater = BinaryNumpyPriop(
     numpygreaterimplementation, vendorgreater)
-greater_equal = NumpyPriop(
+greater_equal = BinaryNumpyPriop(
     numpygreaterequalimplementation, vendorgreaterequal)
-less = NumpyPriop(
+less = BinaryNumpyPriop(
     numpylessimplementation, vendorless)
-less_equal = NumpyPriop(
+less_equal = BinaryNumpyPriop(
     numpylessequalimplementation, vendorlessequal)
-equal = NumpyPriop(
+equal = BinaryNumpyPriop(
     numpyequalimplementation, vendorequal)
-not_equal = NumpyPriop(
+not_equal = BinaryNumpyPriop(
     numpynotequalimplementation, vendornotequal)
-logical_and = NumpyPriop(
+logical_and = BinaryNumpyPriop(
     numpylogicalandimplementation, vendorlogicaland)
-logical_or = NumpyPriop(
+logical_or = BinaryNumpyPriop(
     numpylogicalorimplementation, vendorlogicalor)
-logical_xor = NumpyPriop(
+logical_xor = BinaryNumpyPriop(
     numpylogicalxorimplementation, vendorlogicalxor)
-logical_not = NumpyPriop(
+logical_not = UnaryNumpyPriop(
     numpylogicalnotimplementation, vendorlogicalnot)
-maximum = NumpyPriop(
+maximum = BinaryNumpyPriop(
     numpymaximumimplementation, vendormaximum)
-minimum = NumpyPriop(
+minimum = BinaryNumpyPriop(
     numpyminimumimplementation, vendorminimum)
-fmax = NumpyPriop(
+fmax = BinaryNumpyPriop(
     numpyfmaximplementation, vendorfmax)
-fmin = NumpyPriop(
+fmin = BinaryNumpyPriop(
     numpyfminimplementation, vendorfmin)
 
-isfinite = NumpyPriop(
+isfinite = UnaryNumpyPriop(
     numpyisfiniteimplementation, vendorisfinite)
-isinf = NumpyPriop(
+isinf = UnaryNumpyPriop(
     numpyisinfimplementation, vendorisinf)
-isnan = NumpyPriop(
+isnan = UnaryNumpyPriop(
     numpyisnanimplementation, vendorisnan)
-isnat = NumpyPriop(
+isnat = UnaryNumpyPriop(
     numpyisnatimplementation, vendorisnat)
-signbit = NumpyPriop(
+signbit = UnaryNumpyPriop(
     numpysignbitimplementation, vendorsignbit)
-copysign = NumpyPriop(
+copysign = BinaryNumpyPriop(
     numpycopysignimplementation, vendorcopysign)
-nextafter = NumpyPriop(
+nextafter = BinaryNumpyPriop(
     numpynextafterimplementation, vendornextafter)
-spacing = NumpyPriop(
+spacing = UnaryNumpyPriop(
     numpyspacingimplementation, vendorspacing)
-modf = NumpyPriop(
+modf = UnaryNumpyPriop(
     numpymodfimplementation, vendormodf)
-ldexp = NumpyPriop(
+ldexp = BinaryNumpyPriop(
     numpyldexpimplementation, vendorldexp)
-frexp = NumpyPriop(
+frexp = UnaryNumpyPriop(
     numpyfrexpimplementation, vendorfrexp)
-floor = NumpyPriop(
+floor = UnaryNumpyPriop(
     numpyfloorimplementation, vendorfloor)
-ceil = NumpyPriop(
+ceil = UnaryNumpyPriop(
     numpyceilimplementation, vendorceil)
-trunc = NumpyPriop(
+trunc = UnaryNumpyPriop(
     numpytruncimplementation, vendortrunc)

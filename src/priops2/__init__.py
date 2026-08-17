@@ -4,7 +4,7 @@ from .core import \
     UnaryImplementation, BinaryImplementation, \
         CommutingBinaryImplementation
 
-from .vendor import RichPriop, \
+from .vendor import UnaryRichPriop, BinaryRichPriop, \
     add, subtract, multiply, matmul, divide, logaddexp, \
     logaddexp2, true_divide, floor_divide, negative, positive, \
     power, float_power, remainder, mod, fmod, divmod, absolute, \
