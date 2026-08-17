@@ -1,6 +1,4 @@
 from __future__ import annotations
-from typing import Protocol
-from collections.abc import Callable
 from .core import \
     Priop, \
     UnaryResponsible, BinaryResponsible, TernaryResponsible
@@ -30,23 +28,6 @@ class UnaryRichPriop(Priop[UnaryResponsible]):
         self.at: Priop[BinaryResponsible] = \
             Priop(name='at', superordinate=self)
 
-
-# class WithNumpyHook[Responsible: Callable]:
-#     def __init__(self, numpyhook: Priop[Responsible]):
-#         self.numpyhook = numpyhook
-
-# class BinaryVendorPriop2(BinaryRichPriop,
-#                          WithNumpyHook[BinaryResponsible]):
-#     def __init__(self, name: str):
-#         WithNumpyHook.__init__(
-#             self, numpyhook=BinaryRichPriop(name=f"numpy-{name}"))
-
-#         self.register(self.numpyhook)
-
-
-# class PriopWithNumpyPriopHook[Responsible: Callable]\
-#         (Protocol):
-#     numpypriophook: Priop[Responsible]
 
 class BinaryVendorPriop(BinaryRichPriop):
     """ This :class:`RichPriop` provides a :class:`RichPriop` hook

@@ -1,12 +1,8 @@
 # Developed since: August 2026
 
-from typing import Any
-from collections.abc import Callable
 import numpy
 from .core import \
-    Operator, Priop, \
-    UnaryImplementation, BinaryImplementation, \
-    numpy_suppression, venturesession, \
+    Operator, numpy_suppression, venturesession, \
     UnaryResponsible, BinaryResponsible, TernaryResponsible
 from .vendor import \
     BinaryRichPriop, UnaryRichPriop, \
@@ -502,38 +498,6 @@ class UnaryNumpyPriop(UnaryRichPriop):
         with numpy_suppression:
             return UnaryRichPriop.responsible(
                 self, *args, **kwargs)
-
-
-# class NumpyPriop[Responsible: Callable](RichPriop[Responsible]):
-#     """ The :class:`NumpyPriop` hands over the actual operation to
-#     a *vendor priop* provided, and hooks in an numpy ufunc-based
-#     :class:`Operator` at the :attr:`numpypriophook`
-#     :class:`RichPriop` of the vendor priop.
-
-#     In the :meth:`__array_ufunc__` method of :mod:`priops2`-aware
-#     operands, the :class:`NumpyPriops` defined here in
-#     :mod:`priops2.fornumpy` should be called.  This call will try
-#     all :mod:`priops2` implementations, but will not recurse back
-#     to the numpy ufunc under consideration.
-
-#     When a :class:`RichPriop` from :mod:`priops2` is called, the
-#     corresponding numpy ufunc-based implementation will be tried
-#     *as the last resort*, as it might raise an exception like
-#     :class:`TypeError`.  """
-
-#     def __init__(self, numpyimplementation: Operator[Responsible],
-#                  vendorpriop: WithNumpyPriopHook[Responsible]):
-#         RichPriop.__init__(
-#             self, name=f"{numpyimplementation.name} Numpy Priop")
-
-#         self.register(vendorpriop)
-#         vendorpriop.numpypriophook.register(numpyimplementation)
-#             # These two calls recurse into the subordinate
-#             # :class:`Operators`.
-
-#     def responsible(self, *args, **kwargs):
-#         with numpy_suppression:
-#             return RichPriop.responsible(self, *args, **kwargs)
 
 
 add = BinaryNumpyPriop(

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 from typing import Self, Any
-from types import NotImplementedType
 from collections.abc import Callable
 import threading
 from flopa.sessions import Session, Participant
