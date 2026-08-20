@@ -6,6 +6,7 @@ from unary import UnaryTest
 from binary import BinaryTest
 from priority import PriorityTest
 from acceptedtypes import AcceptanceTest
+from mirroring import MirroringTest
 
 
 if __name__ == '__main__':

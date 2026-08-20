@@ -498,6 +498,11 @@ class NativeBinaryImplementation(Operator[BinaryResponsible]):
         if mirror_classA is None:
             mirror_classA = False
 
+        if mirror_classA and classesB is None:
+            # In this case, *only* the mirrored situation shall be
+            # accepted:
+            classesB = ()
+
         self.classA: tuple[()] | type = ()
         self.classesB: tuple[()] | tuple[type, ...] \
                        | None = classesB
@@ -548,6 +553,9 @@ class NativeReverseBinaryImplementation(
             classesB = (classB,)
         if mirror_classA is None:
             mirror_classA = False
+
+        if mirror_classA and classesB is None:
+            classesB = ()
 
         self.classA: tuple[()] | type = ()
         self.classesB: tuple[()] | tuple[type, ...] \
