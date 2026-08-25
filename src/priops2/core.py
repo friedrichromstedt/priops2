@@ -33,6 +33,10 @@ class Venture(Participant["Venture"]):
         self.numpysuppression_level -= 1
         assert self.numpysuppression_level >= 0
 
+    def __repr__(self):
+        return ('<Venture at numpy suppression level '
+                f'{self.numpysuppression_level}>')
+
 venturesession: Session[Venture] = Session()
 
 
@@ -136,7 +140,7 @@ class Operator[Responsible: Callable]:
             # :class:`Priops`.
 
     def __repr__(self) -> str:
-        return f"<'{self.description}' Operator>"
+        return f"<{self.description} Operator>"
 
     #
     # Subordinate management ...
@@ -218,6 +222,7 @@ class UnaryImplementation(Operator[UnaryResponsible]):
         *tuple* of classes can be handed over by *classesA*.
         *classA* overrides *classesA*.  When no classes are
         provided, *all* operands will be accepted. """
+
         Operator.__init__(self, name, superordinate=superordinate)
 
         if classA is not None:
@@ -225,6 +230,9 @@ class UnaryImplementation(Operator[UnaryResponsible]):
 
         self.classesA = classesA
         self.definition = definition
+
+    def __repr__(self) -> str:
+        return f"<{self.description} Unary Implementation>"
 
     def responsible(self, *args, **kwargs) \
             -> UnaryResponsible | None:
@@ -261,6 +269,7 @@ class BinaryImplementation(Operator[BinaryResponsible]):
         """ *classA* & *classesA* define the accepted *first*
         operands, *classB* & *classesB* pertain to the *second*
         operand. """
+
         Operator.__init__(self, name, superordinate=superordinate)
 
         if classA is not None:
@@ -270,6 +279,9 @@ class BinaryImplementation(Operator[BinaryResponsible]):
 
         (self.classesA, self.classesB) = (classesA, classesB)
         self.definition = definition
+
+    def __repr__(self) -> str:
+        return f"<{self.description} Binary Implementation>"
 
     def responsible(self, *args, **kwargs) \
             -> BinaryResponsible | None:
@@ -290,6 +302,10 @@ class CommutingBinaryImplementation(BinaryImplementation):
     """ The :class:`CommutingBinaryImplementation` is a
     :class:`BinaryImplementation` which accepts its arguments also
     *in reverse order*. """
+
+    def __repr__(self) -> str:
+        return (f"<{self.description} "
+                "Commuting Binary Implementation>")
 
     def responsible(self, *args, **kwargs) \
             -> BinaryResponsible | None:
@@ -320,7 +336,7 @@ class Priop[Responsible: Callable](Operator[Responsible]):
         self.operators: list[Operator[Responsible]] = []
 
     def __repr__(self):
-        return f"<'{self.description}' Priop>"
+        return f"<{self.description} Priop>"
 
     #
     # Registration ...
@@ -370,6 +386,9 @@ class UnaryPriopCallComposer:
     def __call__(self) -> Any:
         return self.priop.implement(self.operand)
 
+    def __repr__(self) -> str:
+        return f"<{self.priop.description} Unary Call Composer>"
+
 class BinaryPriopCallComposer:
     """ :class:`BinaryPriopCallComposer` composes a call of
     :meth:`Priop.implement` by storing the :class:`Priop` and the
@@ -386,6 +405,9 @@ class BinaryPriopCallComposer:
     def __call__(self, other) -> Any:
         return self.priop.implement(self.operand, other)
 
+    def __repr__(self) -> str:
+        return f"<{self.priop.description} Binary Call Composer>"
+
 class ReverseBinaryPriopCallComposer:
     """ :class:`BinaryReversePriopCallComposer` works in the same
     way as the :class:`BinaryPriopCallComposer`, just that the two
@@ -397,6 +419,10 @@ class ReverseBinaryPriopCallComposer:
 
     def __call__(self, other) -> Any:
         return self.priop.implement(other, self.operand)
+
+    def __repr__(self) -> str:
+        return (f"<{self.priop.description} "
+                "Reverse-Binary Call Composer>")
 
 #
 # Classes to combine a :class:`Priop` with an *operand instance* ...
@@ -416,6 +442,9 @@ class UnaryPriopCombinator:
         return UnaryPriopCallComposer(priop=self.priop,
                                       operand=instance)
 
+    def __repr__(self) -> str:
+        return f"<{self.priop.description} Unary Combinator>"
+
 class BinaryPriopCombinator:
     """ Instances of this class are stored in place of the decorated
     methods.  The class is working as a descriptor.  When retrieved,
@@ -429,6 +458,9 @@ class BinaryPriopCombinator:
         return BinaryPriopCallComposer(priop=self.priop,
                                        operand=instance)
 
+    def __repr__(self) -> str:
+        return f"<{self.priop.description} Binary Combinator>"
+
 class ReverseBinaryPriopCombinator:
     def __init__(self, priop: Priop[BinaryResponsible]):
         self.priop = priop
@@ -436,6 +468,10 @@ class ReverseBinaryPriopCombinator:
     def __get__(self, instance, owner):
         return ReverseBinaryPriopCallComposer(priop=self.priop,
                                               operand=instance)
+
+    def __repr__(self) -> str:
+        return (f"<{self.priop.description} "
+                "Reverse-Binary Combinator>")
 
 #
 # :class:`Operators` for use with methods as the calculation
@@ -459,12 +495,14 @@ class NativeUnaryImplementation(Operator[UnaryResponsible]):
     a specific callable taking one single argument. """
 
     def __init__(self, definition: UnaryResponsible):
-        Operator.__init__(
-            self,
-            name=f"<{definition} Native Unary Implementation>")
+        Operator.__init__(self, name=str(definition))
 
         self.cls: tuple[()] | type = ()
         self.definition = definition
+
+    def __repr__(self) -> str:
+        return (f"<{self.description} "
+                "Native Unary Implementation>")
 
     def responsible(self, *args, **kwargs) \
             -> UnaryResponsible | None:
@@ -489,9 +527,7 @@ class NativeBinaryImplementation(Operator[BinaryResponsible]):
         the second operand, additionally to the specifications via
         *classB* and *classesB*. """
 
-        Operator.__init__(
-            self,
-            name=f"<{definition} Native Binary Implementation>")
+        Operator.__init__(self, name=str(definition))
 
         if classB is not None:
             classesB = (classB,)
@@ -508,6 +544,10 @@ class NativeBinaryImplementation(Operator[BinaryResponsible]):
                        | None = classesB
         self.mirror_classA: bool = mirror_classA
         self.definition = definition
+
+    def __repr__(self) -> str:
+        return (f"<{self.description} "
+                "Native Binary Implementation>")
 
     def responsible(self, *args, **kwargs) \
             -> BinaryResponsible | None:
@@ -544,10 +584,7 @@ class NativeReverseBinaryImplementation(
         :attr:`definition` is the *second* argument for
         :meth:`responsible`. """
 
-        Operator.__init__(
-            self,
-            name=(f"<{definition} Native Reverse-Binary "
-                  "Implementation>"))
+        Operator.__init__(self, name=str(definition))
 
         if classB is not None:
             classesB = (classB,)
@@ -562,6 +599,10 @@ class NativeReverseBinaryImplementation(
                        | None = classesB
         self.mirror_classA: bool = mirror_classA
         self.revdefinition = lambda a, b: definition(b, a)
+
+    def __repr__(self) -> str:
+        return (f"<{self.description} "
+                "Native Reverse-Binary Implementation")
 
     def responsible(self, *args, **kwargs) \
             -> BinaryResponsible | None:
@@ -584,8 +625,8 @@ class NativeReverseBinaryImplementation(
         self.classA = cls
 
 
-class NativeCommutingBinaryImplementation\
-        (NativeBinaryImplementation):
+class NativeCommutingBinaryImplementation(
+        NativeBinaryImplementation):
     """ The :class:`NativeCommutingBinaryImplementation` implements
     a binary operation, which shall be commuting, by a native Python
     operator overload (or any other suitable method).  When there is
@@ -594,6 +635,10 @@ class NativeCommutingBinaryImplementation\
     responsible for ``(B, A)`` is seeked for.  When here a
     definition is found, a closure will be returned, which hands
     over the operands *in reverse order* to the definition. """
+
+    def __repr__(self) -> str:
+        return (f"<{self.description} "
+                "Native Commuting Binary Implementation>")
 
     def responsible(self, *args, **kwargs) \
             -> BinaryResponsible | None:
@@ -619,6 +664,10 @@ class NativeCommutingReverseBinaryImplementation(
     :class:`NativeCommutingBinaryImplementation`, but is built on
     top of :class:`NativeReverseBinaryImplementation`, not on
     :class:`NativeBinaryImplementation. """
+
+    def __repr__(self) -> str:
+        return (f"<{self.description} "
+                "Native Commuting Reverse-Binary Implementation>")
 
     def responsible(self, *args, **kwargs) \
             -> BinaryResponsible | None:
@@ -723,6 +772,9 @@ class Unary:
         operatorfinalisation.enqueue(operator)
         return UnaryPriopCombinator(priop=self.priop)
 
+    def __repr__(self) -> str:
+        return f"<{self.priop.description} Unary Decorator>"
+
 class Binary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
@@ -743,6 +795,9 @@ class Binary:
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
         return BinaryPriopCombinator(priop=self.priop)
+
+    def __repr__(self) -> str:
+        return f"<{self.priop.description} Binary Decorator>"
 
 class ReverseBinary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
@@ -765,6 +820,10 @@ class ReverseBinary:
         operatorfinalisation.enqueue(operator)
         return ReverseBinaryPriopCombinator(priop=self.priop)
 
+    def __repr__(self) -> str:
+        return (f"<{self.priop.description} "
+                "Reverse-Binary Decorator>")
+
 class CommutingBinary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
@@ -786,6 +845,10 @@ class CommutingBinary:
         operatorfinalisation.enqueue(operator)
         return BinaryPriopCombinator(priop=self.priop)
 
+    def __repr__(self) -> str:
+        return (f"<{self.priop.description} "
+                "Commuting Binary Decorator>")
+
 class CommutingReverseBinary:
     def __init__(self, priop: Priop[BinaryResponsible], *,
                  classB: type | None = None,
@@ -806,3 +869,7 @@ class CommutingReverseBinary:
         self.priop.register(operator)
         operatorfinalisation.enqueue(operator)
         return ReverseBinaryPriopCombinator(priop=self.priop)
+
+    def __repr__(self) -> str:
+        return (f"<{self.priop.description} "
+                "Commuting Reverse-Binary Decorator>")

@@ -143,6 +143,9 @@ class UfuncReduceImplementation(Operator[UnaryResponsible]):
                           superordinate=superordinate)
         self.reduce = reduce
 
+    def __repr__(self) -> str:
+        return f"<{self.description} Implementation>"
+
     @withbarrier
     def responsible(self, *args,
                     axis=None, dtype=None, out=None,
@@ -159,6 +162,9 @@ class UfuncAccumulateImplementation(Operator[UnaryResponsible]):
                           superordinate=superordinate)
         self.accumulate = accumulate
 
+    def __repr__(self) -> str:
+        return f"<{self.description} Implementation>"
+
     @withbarrier
     def responsible(self, *args,
                     axis=None, dtype=None, out=None, **kwargs):
@@ -172,6 +178,9 @@ class UfuncReduceatImplementation(Operator[BinaryResponsible]):
         Operator.__init__(self, 'reduceat',
                           superordinate=superordinate)
         self.reduceat = reduceat
+
+    def __repr__(self) -> str:
+        return f"<{self.description} Implementation>"
 
     @withbarrier
     def responsible(self, *args,
@@ -189,6 +198,9 @@ class UfuncOuterImplementation(Operator[BinaryResponsible]):
                           superordinate=superordinate)
         self.outer = outer
 
+    def __repr__(self) -> str:
+        return f"<{self.description} Implementation>"
+
     @withbarrier
     def responsible(self, *args,
                     dtype=None, out=None, **kwargs):
@@ -204,6 +216,9 @@ class UnaryUfuncAtImplementation(Operator[BinaryResponsible]):
                           superordinate=superordinate)
         self.at = at
 
+    def __repr__(self) -> str:
+        return f"<{self.description} Implementation>"
+
     @withbarrier
     def responsible(self, *args, **kwargs):
         if len(args) == 2 and len(kwargs) == 0:
@@ -218,6 +233,9 @@ class BinaryUfuncAtImplementation(Operator[TernaryResponsible]):
                           superordinate=superordinate)
         self.at = at
 
+    def __repr__(self) -> str:
+        return f"<{self.description} Implementation>"
+
     @withbarrier
     def responsible(self, *args, **kwargs):
         if len(args) == 3 and len(kwargs) == 0:
@@ -230,8 +248,7 @@ class BinaryUfuncAtImplementation(Operator[TernaryResponsible]):
 
 class BinaryUfuncImplementation(Operator[BinaryResponsible]):
     def __init__(self, ufunc: numpy.ufunc):
-        Operator.__init__(
-            self, name=f"<{ufunc} Binary Ufunc Implementation>")
+        Operator.__init__(self, name=str(ufunc))
         self.ufunc = ufunc
 
         self.reduce = UfuncReduceImplementation(
@@ -250,6 +267,9 @@ class BinaryUfuncImplementation(Operator[BinaryResponsible]):
             at=ufunc.at,
             superordinate=self)
 
+    def __repr__(self) -> str:
+        return f"<{self.description} Binary Ufunc Implementation>"
+
     @withbarrier
     def responsible(self, *args,
                     out=None, where=None, casting=None, order=None,
@@ -264,13 +284,15 @@ class UnaryUfuncImplementation(Operator[UnaryResponsible]):
     subordinate :class:`Operator`. """
 
     def __init__(self, ufunc: numpy.ufunc):
-        Operator.__init__(
-            self, name=f"<{ufunc} Unary Ufunc Implementation>")
+        Operator.__init__(self, name=str(ufunc))
         self.ufunc = ufunc
 
         self.at = UnaryUfuncAtImplementation(
             at=ufunc.at,
             superordinate=self)
+
+    def __repr__(self) -> str:
+        return f"<{self.description} Unary Ufunc Implementation>"
 
     @withbarrier
     def responsible(self, *args,
@@ -469,32 +491,55 @@ numpytruncimplementation = \
 #
 
 class BinaryNumpyPriop(BinaryRichPriop):
+    """ These Priops are to be used when recursing from an
+    :meth:`__array_ufunc__` into :mod:`priops2`. """
+
     def __init__(self,
                  numpyimplementation: Operator[BinaryResponsible],
                  vendorpriop: BinaryVendorPriop):
+        """ *numpyimplementation* is excepted to be a (rich)
+        :class:`Operator`, which will be installed at the numpy hook
+        of *vendorpriop*.  This vendor :class:`Priop` will in turn
+        be registered at *self*.
+
+        *numpyimplementation* represents the numpy-level ufuncs. """
+
         BinaryRichPriop.__init__(
-            self, name=f"<{numpyimplementation.name} Numpy Priop>")
+            self, name=numpyimplementation.name)
 
         self.register(vendorpriop)
         vendorpriop.numpypriophook.register(numpyimplementation)
 
-    def responsible(self, *args, **kwargs):
+    def __repr__(self) -> str:
+        return f"<{self.description} Binary Numpy Priop>"
+
+    def responsible(self, *args, **kwargs) -> BinaryResponsible:
+        """ When this :class:`BinaryNumpyPriop` is recursed into by
+        asking it for a *responsible*, a *numpy suppression* will be
+        installed before performing the actual work. """
+
         with numpy_suppression:
             return BinaryRichPriop.responsible(
                 self, *args, **kwargs)
 
 
 class UnaryNumpyPriop(UnaryRichPriop):
+    """ The :class:`UnaryNumpyPriop` is the unary variant of
+    :class:`BinaryNumpyPriop`. """
+
     def __init__(self,
                  numpyimplementation: Operator[UnaryResponsible],
                  vendorpriop: UnaryVendorPriop):
         UnaryRichPriop.__init__(
-            self, name=f"<{numpyimplementation.name} Numpy Priop>")
+            self, name=numpyimplementation.name)
 
         self.register(vendorpriop)
         vendorpriop.numpypriophook.register(numpyimplementation)
 
-    def responsible(self, *args, **kwargs):
+    def __repr__(self) -> str:
+        return f"<{self.description} Unary Numpy Priop>"
+
+    def responsible(self, *args, **kwargs) -> UnaryResponsible:
         with numpy_suppression:
             return UnaryRichPriop.responsible(
                 self, *args, **kwargs)

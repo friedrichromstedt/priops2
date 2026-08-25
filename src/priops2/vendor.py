@@ -22,6 +22,9 @@ class BinaryRichPriop(Priop[BinaryResponsible]):
         self.at: Priop[TernaryResponsible] = \
             Priop(name='at', superordinate=self)
 
+    def __repr__(self) -> str:
+        return f"<{self.description} Binary Rich Priop>"
+
 class UnaryRichPriop(Priop[UnaryResponsible]):
     """ Unary ufuncs exhibit only the :attr:`at` attribute, so does
     :class:`UnaryRichtPriop`. """
@@ -30,6 +33,9 @@ class UnaryRichPriop(Priop[UnaryResponsible]):
         Priop.__init__(self, name=name)
         self.at: Priop[BinaryResponsible] = \
             Priop(name='at', superordinate=self)
+
+    def __repr__(self) -> str:
+        return f"<{self.description} Unary Rich Priop>"
 
 
 class BinaryVendorPriop(BinaryRichPriop):
@@ -42,17 +48,23 @@ class BinaryVendorPriop(BinaryRichPriop):
     hard to diagnose. """
 
     def __init__(self, name: str):
-        BinaryRichPriop.__init__(self, f"Vendor-{name}")
+        BinaryRichPriop.__init__(self, name)
 
         self.numpypriophook = BinaryRichPriop(name=f"numpy-{name}")
         self.register(self.numpypriophook)
 
+    def __repr__(self) -> str:
+        return f"<{self.description} Binary Vendor Priop>"
+
 class UnaryVendorPriop(UnaryRichPriop):
     def __init__(self, name: str):
-        UnaryRichPriop.__init__(self, f"Vendor-{name}")
+        UnaryRichPriop.__init__(self, name)
 
         self.numpypriophook = UnaryRichPriop(name=f"numpy-{name}")
         self.register(self.numpypriophook)
+
+    def __repr__(self) -> str:
+        return f"<{self.description} Unary Vendor Priop>"
 
 
 # The user can register his own Implementations here:
