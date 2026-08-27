@@ -1,5 +1,5 @@
 from .core import \
-    Priop, operandclass, \
+    Priop, operandclass, Operator, \
     Unary, \
         Binary, ReverseBinary, \
         CommutingBinary, CommutingReverseBinary, \
