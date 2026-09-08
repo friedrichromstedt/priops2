@@ -513,7 +513,8 @@ class BinaryNumpyPriop(BinaryRichPriop):
     def __repr__(self) -> str:
         return f"<{self.description} Binary Numpy Priop>"
 
-    def responsible(self, *args, **kwargs) -> BinaryResponsible:
+    def responsible(self, *args, **kwargs) \
+    -> BinaryResponsible | None:
         """ When this :class:`BinaryNumpyPriop` is recursed into by
         asking it for a *responsible*, a *numpy suppression* will be
         installed before performing the actual work. """
@@ -539,7 +540,8 @@ class UnaryNumpyPriop(UnaryRichPriop):
     def __repr__(self) -> str:
         return f"<{self.description} Unary Numpy Priop>"
 
-    def responsible(self, *args, **kwargs) -> UnaryResponsible:
+    def responsible(self, *args, **kwargs) \
+    -> UnaryResponsible | None:
         with numpy_suppression:
             return UnaryRichPriop.responsible(
                 self, *args, **kwargs)
@@ -559,9 +561,9 @@ logaddexp = BinaryNumpyPriop(
     numpylogaddexpimplementation, vendorlogaddexp)
 logaddexp2 = BinaryNumpyPriop(
     numpylogaddexp2implementation, vendorlogaddexp2)
-truedivide = BinaryNumpyPriop(
+true_divide = BinaryNumpyPriop(
     numpytruedivideimplementation, vendortruedivide)
-floordivide = BinaryNumpyPriop(
+floor_divide = BinaryNumpyPriop(
     numpyfloordivideimplementation, vendorfloordivide)
 negative = UnaryNumpyPriop(
     numpynegativeimplementation, vendornegative)
@@ -569,7 +571,7 @@ positive = UnaryNumpyPriop(
     numpypositiveimplementation, vendorpositive)
 power = BinaryNumpyPriop(
     numpypowerimplementation, vendorpower)
-floatpower = BinaryNumpyPriop(
+float_power = BinaryNumpyPriop(
     numpyfloatpowerimplementation, vendorfloatpower)
 remainder = BinaryNumpyPriop(
     numpyremainderimplementation, vendorremainder)

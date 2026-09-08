@@ -724,7 +724,7 @@ operatorfinalisation = OperatorFinalisation()
 # The decorator used to decorate classes holding :class:`Operators`,
 # finalising those :class:`Operators` with the class decorated ...
 
-def operandclass(cls: type):
+def operandclass(cls: type) -> type:
     for operator in operatorfinalisation.pop():
         operator.finalise(cls)
     return cls
