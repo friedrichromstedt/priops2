@@ -14,7 +14,7 @@ class AnOperand:
 class AnImplementation(UnaryImplementation):
     def __init__(self):
         UnaryImplementation.__init__(
-            self, 'an-implementation',
+            self, name='an-implementation',
             definition=self.produce,
             classA=AnOperand)
 
@@ -29,7 +29,7 @@ binarypriop = Priop(name='another-priop')
 class AnotherImplementation(CommutingBinaryImplementation):
     def __init__(self):
         CommutingBinaryImplementation.__init__(
-            self, 'another-implementation',
+            self, name='another-implementation',
             definition=self.produce,
             classA=AnOperand,
             classesB=(int, float))

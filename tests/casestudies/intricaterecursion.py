@@ -20,7 +20,7 @@ class OperandB:
 class ReciprocalImplementation(UnaryImplementation):
     def __init__(self):
         UnaryImplementation.__init__(
-            self, 'Weird-Reciprocal',
+            self, name='Weird-Reciprocal',
             definition=lambda a: numpy.reciprocal(OperandB()),
             classA=OperandA)
 

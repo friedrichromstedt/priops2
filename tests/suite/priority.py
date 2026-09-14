@@ -13,14 +13,16 @@ class SubOperand(TopOperand):
 
 class TopImplementation(UnaryImplementation):
     def __init__(self):
-        UnaryImplementation.__init__(self, 'top implementation',
+        UnaryImplementation.__init__(self,
                                      definition=lambda a: 1,
+                                     name='top implementation',
                                      classA=TopOperand)
 
 class SubImplementation(UnaryImplementation):
     def __init__(self):
-        UnaryImplementation.__init__(self, 'sub implementation',
+        UnaryImplementation.__init__(self,
                                      definition=lambda a: 2,
+                                     name='sub implementation',
                                      classA=SubOperand)
 
 topimplementation = TopImplementation()
