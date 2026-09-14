@@ -1,7 +1,7 @@
 # Developed since: August 2026
 
 from __future__ import annotations
-from typing import Self, Any
+from typing import Self, Any, Protocol
 from collections.abc import Callable
 import threading
 from flopa.sessions import Session, Participant
@@ -482,12 +482,8 @@ class ReverseBinaryPriopCombinator:
 # operand accepted.
 #
 
-type NativeImplementation = \
-    NativeUnaryImplementation | \
-    NativeBinaryImplementation | \
-    NativeReverseBinaryImplementation | \
-    NativeCommutingBinaryImplementation | \
-    NativeCommutingReverseBinaryImplementation
+class NativeImplementation(Protocol):
+    finalise: Callable[[type], None]
 
 
 class NativeUnaryImplementation(Operator[UnaryResponsible]):
