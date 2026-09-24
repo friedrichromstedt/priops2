@@ -1,9 +1,8 @@
 # Developed since: August 2026
 
+from collections.abc import Callable
 import numpy
-from .core import \
-    Operator, numpy_suppression, venturesession, \
-    UnaryResponsible, BinaryResponsible, TernaryResponsible
+from .core import Operator, numpy_suppression, venturesession
 from .vendor import \
     BinaryRichPriop, UnaryRichPriop, \
     BinaryVendorPriop, UnaryVendorPriop, \
@@ -136,8 +135,8 @@ def withbarrier(fn):
 # attributes of numpy ufuncs ...
 #
 
-class UfuncReduceImplementation(Operator[UnaryResponsible]):
-    def __init__(self, reduce: UnaryResponsible,
+class UfuncReduceImplementation(Operator):
+    def __init__(self, reduce: Callable,
                  superordinate: BinaryUfuncImplementation):
         Operator.__init__(self, 'reduce',
                           superordinate=superordinate)
@@ -155,8 +154,8 @@ class UfuncReduceImplementation(Operator[UnaryResponsible]):
             return self.reduce
 
 
-class UfuncAccumulateImplementation(Operator[UnaryResponsible]):
-    def __init__(self, accumulate: UnaryResponsible,
+class UfuncAccumulateImplementation(Operator):
+    def __init__(self, accumulate: Callable,
                  superordinate: BinaryUfuncImplementation):
         Operator.__init__(self, 'accumulate',
                           superordinate=superordinate)
@@ -172,8 +171,8 @@ class UfuncAccumulateImplementation(Operator[UnaryResponsible]):
             return self.accumulate
 
 
-class UfuncReduceatImplementation(Operator[BinaryResponsible]):
-    def __init__(self, reduceat: BinaryResponsible,
+class UfuncReduceatImplementation(Operator):
+    def __init__(self, reduceat: Callable,
                  superordinate: BinaryUfuncImplementation):
         Operator.__init__(self, 'reduceat',
                           superordinate=superordinate)
@@ -190,9 +189,9 @@ class UfuncReduceatImplementation(Operator[BinaryResponsible]):
             return self.reduceat
 
 
-class UfuncOuterImplementation(Operator[BinaryResponsible]):
+class UfuncOuterImplementation(Operator):
     def __init__(self,
-                 outer: BinaryResponsible,
+                 outer: Callable,
                  superordinate: BinaryUfuncImplementation):
         Operator.__init__(self, name='outer',
                           superordinate=superordinate)
@@ -208,9 +207,9 @@ class UfuncOuterImplementation(Operator[BinaryResponsible]):
             return self.outer
 
 
-class UnaryUfuncAtImplementation(Operator[BinaryResponsible]):
+class UnaryUfuncAtImplementation(Operator):
     def __init__(self,
-                 at: BinaryResponsible,
+                 at: Callable,
                  superordinate: UnaryUfuncImplementation):
         Operator.__init__(self, name='at',
                           superordinate=superordinate)
@@ -225,9 +224,9 @@ class UnaryUfuncAtImplementation(Operator[BinaryResponsible]):
             return self.at
 
 
-class BinaryUfuncAtImplementation(Operator[TernaryResponsible]):
+class BinaryUfuncAtImplementation(Operator):
     def __init__(self,
-                 at: TernaryResponsible,
+                 at: Callable,
                  superordinate: BinaryUfuncImplementation):
         Operator.__init__(self, name='at',
                           superordinate=superordinate)
@@ -246,7 +245,7 @@ class BinaryUfuncAtImplementation(Operator[TernaryResponsible]):
 # numpy ufuncs ...
 #
 
-class BinaryUfuncImplementation(Operator[BinaryResponsible]):
+class BinaryUfuncImplementation(Operator):
     def __init__(self, ufunc: numpy.ufunc):
         Operator.__init__(self, name=str(ufunc))
         self.ufunc = ufunc
@@ -278,7 +277,7 @@ class BinaryUfuncImplementation(Operator[BinaryResponsible]):
             return self.ufunc
 
 
-class UnaryUfuncImplementation(Operator[UnaryResponsible]):
+class UnaryUfuncImplementation(Operator):
     """ Different from :class:`BinaryUfuncImplementations`,
     :class:`UnaryUfuncImplementations` define only the :attr:`at`
     subordinate :class:`Operator`. """
@@ -495,7 +494,7 @@ class BinaryNumpyPriop(BinaryRichPriop):
     :meth:`__array_ufunc__` into :mod:`priops2`. """
 
     def __init__(self,
-                 numpyimplementation: Operator[BinaryResponsible],
+                 numpyimplementation: Operator,
                  vendorpriop: BinaryVendorPriop):
         """ *numpyimplementation* is excepted to be a (rich)
         :class:`Operator`, which will be installed at the numpy hook
@@ -513,8 +512,7 @@ class BinaryNumpyPriop(BinaryRichPriop):
     def __repr__(self) -> str:
         return f"<{self.description} Binary Numpy Priop>"
 
-    def responsible(self, *args, **kwargs) \
-    -> BinaryResponsible | None:
+    def responsible(self, *args, **kwargs) -> Callable | None:
         """ When this :class:`BinaryNumpyPriop` is recursed into by
         asking it for a *responsible*, a *numpy suppression* will be
         installed before performing the actual work. """
@@ -529,7 +527,7 @@ class UnaryNumpyPriop(UnaryRichPriop):
     :class:`BinaryNumpyPriop`. """
 
     def __init__(self,
-                 numpyimplementation: Operator[UnaryResponsible],
+                 numpyimplementation: Operator,
                  vendorpriop: UnaryVendorPriop):
         UnaryRichPriop.__init__(
             self, name=numpyimplementation.name)
@@ -540,8 +538,7 @@ class UnaryNumpyPriop(UnaryRichPriop):
     def __repr__(self) -> str:
         return f"<{self.description} Unary Numpy Priop>"
 
-    def responsible(self, *args, **kwargs) \
-    -> UnaryResponsible | None:
+    def responsible(self, *args, **kwargs) -> Callable | None:
         with numpy_suppression:
             return UnaryRichPriop.responsible(
                 self, *args, **kwargs)

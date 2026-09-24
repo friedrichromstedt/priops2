@@ -1,37 +1,35 @@
 from __future__ import annotations
-from .core import \
-    Priop, \
-    UnaryResponsible, BinaryResponsible, TernaryResponsible
+from .core import Priop
 
 
-class BinaryRichPriop(Priop[BinaryResponsible]):
+class BinaryRichPriop(Priop):
     """ A :class:`Priop` with numpy-typical rich extensions.  Not
     all of these subordinate :class:`Priops` need to be defined in
     terms of :class:`priops2` implementations. """
 
     def __init__(self, name: str):
         Priop.__init__(self, name=name)
-        self.reduce: Priop[UnaryResponsible] = \
+        self.reduce: Priop = \
             Priop(name='reduce', superordinate=self)
-        self.accumulate: Priop[UnaryResponsible] = \
+        self.accumulate: Priop = \
             Priop(name='accumulate', superordinate=self)
-        self.reduceat: Priop[BinaryResponsible] = \
+        self.reduceat: Priop = \
             Priop(name='reduceat', superordinate=self)
-        self.outer: Priop[BinaryResponsible] = \
+        self.outer: Priop = \
             Priop(name='outer', superordinate=self)
-        self.at: Priop[TernaryResponsible] = \
+        self.at: Priop = \
             Priop(name='at', superordinate=self)
 
     def __repr__(self) -> str:
         return f"<{self.description} Binary Rich Priop>"
 
-class UnaryRichPriop(Priop[UnaryResponsible]):
+class UnaryRichPriop(Priop):
     """ Unary ufuncs exhibit only the :attr:`at` attribute, so does
     :class:`UnaryRichtPriop`. """
 
     def __init__(self, name: str):
         Priop.__init__(self, name=name)
-        self.at: Priop[BinaryResponsible] = \
+        self.at: Priop = \
             Priop(name='at', superordinate=self)
 
     def __repr__(self) -> str:
