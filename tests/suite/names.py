@@ -46,23 +46,23 @@ class NamingTest(unittest.TestCase):
         self.assertEqual(str(a1),
             '<op Binary Implementation>')
         self.assertEqual(str(a2),
-            '<sub of op Binary Implementation>')
+            '<op sub Binary Implementation>')
 
         priop1 = Priop(name='operation')
         priop2 = Priop(name='sub', superordinate=priop1)
 
         self.assertEqual(str(priop1), '<operation Priop>')
-        self.assertEqual(str(priop2), '<sub of operation Priop>')
+        self.assertEqual(str(priop2), '<operation sub Priop>')
 
         comp = UnaryPriopCallComposer(priop=priop2, operand=42)
 
         self.assertEqual(str(comp),
-            '<sub of operation Unary Call Composer>')
+            '<operation sub Unary Call Composer>')
 
         comb = BinaryPriopCombinator(priop=priop2)
 
         self.assertEqual(str(comb),
-            '<sub of operation Binary Combinator>')
+            '<operation sub Binary Combinator>')
 
         unaryimpl = NativeUnaryImplementation(definition=unary)
 
@@ -73,7 +73,7 @@ class NamingTest(unittest.TestCase):
         b = Binary(priop=priop2)
 
         self.assertEqual(str(b),
-            f'<sub of operation Binary Decorator>')
+            f'<operation sub Binary Decorator>')
 
     def test_vendornames(self):
         rich = BinaryRichPriop(name='rich-op')
@@ -81,14 +81,14 @@ class NamingTest(unittest.TestCase):
         self.assertEqual(str(rich),
             '<rich-op Binary Rich Priop>')
         self.assertEqual(str(rich.reduce),
-            '<reduce of rich-op Priop>')
+            '<rich-op reduce Priop>')
 
         vendor = UnaryVendorPriop(name='op')
 
         self.assertEqual(str(vendor),
             '<op Unary Vendor Priop>')
         self.assertEqual(str(vendor.at),
-            '<at of op Priop>')
+            '<op at Priop>')
         self.assertEqual(str(vendor.numpypriophook),
             '<numpy-op Unary Rich Priop>')
 
@@ -98,7 +98,7 @@ class NamingTest(unittest.TestCase):
         self.assertEqual(str(binary),
             "<<ufunc 'add'> Binary Ufunc Implementation>")
         self.assertEqual(str(binary.accumulate),
-            "<accumulate of <ufunc 'add'> Implementation>")
+            "<<ufunc 'add'> accumulate Implementation>")
 
         numpypriop = BinaryNumpyPriop(
             numpyimplementation=binary,
@@ -107,7 +107,7 @@ class NamingTest(unittest.TestCase):
         self.assertEqual(str(numpypriop),
             "<<ufunc 'add'> Binary Numpy Priop>")
         self.assertEqual(str(numpypriop.outer),
-            "<outer of <ufunc 'add'> Priop>")
+            "<<ufunc 'add'> outer Priop>")
 
 
 if __name__ == '__main__':

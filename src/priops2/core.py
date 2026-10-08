@@ -123,7 +123,7 @@ class Operator:
             self.description: str = name
         else:
             self.description: str = \
-                f"{name} of {superordinate.description}"
+                f"{superordinate.description} {name}"
             superordinate.add_subordinate(self)
 
         self.subordinates: list[Self] = []

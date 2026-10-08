@@ -47,7 +47,7 @@ class HierarchyTest(unittest.TestCase):
         self.assertEqual(
             addition.description, 'addition')
         self.assertEqual(
-            addition.reduce.description, 'reduce of addition')
+            addition.reduce.description, 'addition reduce')
 
         self.assertListEqual(
             addition.reduce.subordinates, [])
@@ -69,7 +69,7 @@ class HierarchyTest(unittest.TestCase):
             additionpriop.reduce([1, 2, 3]), 6)
 
         self.assertEqual(
-            additionpriop.reduce.description, 'reduce of addition')
+            additionpriop.reduce.description, 'addition reduce')
 
 
 if __name__ == '__main__':
