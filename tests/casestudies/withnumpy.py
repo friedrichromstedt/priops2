@@ -28,7 +28,7 @@ class PriopsOperand:
 
 
 class FornumpyTest(unittest.TestCase):
-    def test(self):
+    def test_PriopsOperand(self):
         a = PriopsOperand([1, 2])
         b = [42, 43]
         c = numpy.asarray([100, 200])
@@ -60,6 +60,23 @@ class FornumpyTest(unittest.TestCase):
             add.implement(a, d)
         with priops2.usenumpy.disabled:
             self.assertEqual(add.implement(a, d), NotImplemented)
+
+    def test_keywords(self):
+        a = numpy.asarray([1, 2])
+        b = 42
+        c = numpy.empty(2)
+
+        priops2.add(a, b, out=c)
+        self.assertEqual(c.tolist(), [43, 44])
+
+    def test_subordinates(self):
+        a = numpy.asarray([1, 2, 3])
+        self.assertEqual(
+            priops2.add.accumulate(a).tolist(), [1, 3, 6])
+
+        b = numpy.empty(3)
+        priops2.add.accumulate(a, out=b)
+        self.assertEqual(b.tolist(), [1, 3, 6])
 
 
 if __name__ == '__main__':
