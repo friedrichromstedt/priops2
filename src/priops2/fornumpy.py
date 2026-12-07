@@ -126,6 +126,21 @@ def withbarrier(fn):
             if hasattr(arg, '__array_ufunc__') and \
                     arg.__array_ufunc__ is None:
                 return None
+        if 'where' in kwargs:
+            where = kwargs['where']
+            if hasattr(where, '__array_ufunc__') and \
+                    where.__array_ufunc__ is None:
+                return None
+        if 'out' in kwargs:
+            if isinstance(kwargs['out'], tuple) or \
+                    isinstance(kwargs['out'], list):
+                outs = kwargs['out']
+            else:
+                outs = (kwargs['out'],)
+            for out in outs:
+                if hasattr(out, '__array_ufunc__') and \
+                        out.__array_ufunc__ is None:
+                    return None
         return fn(self, *args, **kwargs)
 
     return decorated
