@@ -18,7 +18,7 @@ class OptOutOperand:
     __array_ufunc__ = None
 
 
-class VentureTest(unittest.TestCase):
+class BarrierTest(unittest.TestCase):
     def test_suppression(self):
         op = UnaryOp()
 

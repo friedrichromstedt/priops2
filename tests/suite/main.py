@@ -8,7 +8,7 @@ from priority import PriorityTest
 from acceptedtypes import AcceptanceTest
 from mirroring import MirroringTest
 from names import NamingTest
-from ventures import VentureTest
+from barrier import BarrierTest
 
 
 if __name__ == '__main__':
