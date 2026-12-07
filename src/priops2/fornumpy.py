@@ -122,10 +122,10 @@ def withbarrier(fn):
             return None
         if not activation.is_set():
             return None
-        # for arg in args:
-        #     if hasattr(arg, '__array_ufunc__') and \
-        #             arg.__array_ufunc__ is None:
-        #         return None
+        for arg in args:
+            if hasattr(arg, '__array_ufunc__') and \
+                    arg.__array_ufunc__ is None:
+                return None
         return fn(self, *args, **kwargs)
 
     return decorated
