@@ -15,5 +15,12 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering",
 ]
-
 dependencies = ["flopa"]
+readme = "README.rst"
+license = "MIT"
+license-files = ["LICENSE"]
+
+[project.urls]
+homepage = "http://www.friedrichromstedt.org/en/priops2"
+source = "https://github.com/friedrichromstedt/priops2"
+documentation = "http://www.friedrichromstedt.org/en/priops2"
