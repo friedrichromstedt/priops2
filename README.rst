@@ -5,11 +5,11 @@ Python provides means to implement operators for operand classes by
 using methods specially named, such as ``__add__``.  ``numpy`` on
 the other hand permits to replace the default behaviour of its
 ``ufuncs`` by using one special method ``__array_ufunc__`` of
-operand classes.  ``priops`` addresses the priority question by
-providing objects, one for each type of operation, where
-implementations are registered.  These objects are instances of a
-class ``Priop``, and the implementations are provided by instances
-of a class ``Operator``.
+operand classes.  ``priops2`` provides instances of a class
+``Priop``, one for each type of operation, where implementations are
+registered.  These implementations are provided by instances of a
+class ``Operator``.  The precedence of such ``Operators`` is decided
+based on the time of their registration.
 
 When implementing an operation, like e.g. the addition of two
 objects *a* and *b*:
@@ -19,20 +19,18 @@ objects *a* and *b*:
     sum = a + b
     sum = priops2.add(a, b)
 
-the operators registered at a ``Priop``, here ``priops2.add``, are
-requested to provide information about whether they are
-*responsible* for a set of operands.  Operands can be positional
-arguments as well as arbitrary keyword arguments.  Here, operators
-registered *lately* take precendence over operators registered
-*early*.  When a *responsible* operator is found, the implementation
-provided by the operator is invoked.
+the operators registered at the respective ``Priop``, here
+``priops2.add``, are requested to provide information about whether
+they are *responsible* for the set of operands.  When a
+*responsible* operator is found, the implementation provided by the
+operator is invoked.
 
-``priops2`` can be integrated both with standard Python operators,
-like the abovementioned ``__add__`` method, and can also be used
-together with the numpy ``__array_ufunc__`` approach.  To use a
-Python operator overload ``__add__``, a modification of the existing
-code is sufficient, which results, for addition, in code similar to
-the following example:
+``priops2`` can be integrated with standard Python operators, like
+the abovementioned ``__add__`` method, and can also be used together
+with the numpy ``__array_ufunc__`` approach.
+
+To use a Python operator overload ``__add__``, the existing code can
+be modified, resulting in code similar to the following example:
 
 .. code:: python
 
@@ -44,11 +42,11 @@ the following example:
             # No change to implementing code is required.
             ...
 
-The decorator for the method involved here (``priops2.Binary``)
-accepts further arguments to tailor its scope.
+The respective decorator for the method involved (here
+``priops2.Binary``) accepts further arguments to tailor its scope.
 
 Recursing from a ``numpy`` ``__array_ufunc__`` method to ``priops2``
-is possible as well:
+is possible as well, e.g.:
 
 .. code:: python
 
@@ -60,25 +58,39 @@ is possible as well:
             return NotImplemented
 
 The use of ``numpy`` subordinate operations like e.g.
-``numpy.add.reduce`` is possible as well:
+``numpy.add.reduce`` is fully supported:
 
 .. code:: python
 
     reduced = priops2.add.reduce([1, 2, 3, 4])
 
-where these subordinate operations (here, ``add.reduce``), can be
-overloaded by custom operators as well.
-
-With respect to ``numpy`` ``ufuncs``, keyword arguments like e.g.
-``out`` are fully supported:
+The respective subordinate operations (here, ``add.reduce``), can be
+overloaded by custom operators as well.  Keyword arguments like e.g.
+``out`` can be given:
 
 .. code:: python
 
     target = numpy.empty(2)
     priops2.add([1, 2], [3, 4], out=target)
 
-It is completely up to the ``Operators`` which kinds of positional
+It is completely up to the ``Operators``, which kinds of positional
 and keyword arguments they accept.
+
+With this design, ``priops2`` is targeting the following topics:
+
+1.  It provides a solution to the priorisation problem of operator
+    implementations by utilising the temporal order of their
+    definition.
+
+2.  The locations of the codes providing the implementations are
+    decentralised.  These implementations use their ``Priop`` as a
+    joint registry.  Implementations are no longer bound by
+    necessity to the operand definition place.
+
+In this way, ``priops2`` provides a highly flexible approach to
+defining operator implementations, while being compatible both with
+Python operator overloads (e.g. ``__add__``) as well as with the
+``numpy`` ``__array_ufunc__`` approach.
 
 For further information about using ``priops2`` and its principles,
 its web site can be consulted:
