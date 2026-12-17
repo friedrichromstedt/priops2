@@ -27,7 +27,7 @@ operator is invoked.
 
 ``priops2`` can be integrated with standard Python operators, like
 the abovementioned ``__add__`` method, and can also be used together
-with the numpy ``__array_ufunc__`` approach.
+with the ``numpy`` ``__array_ufunc__`` approach.
 
 To use a Python operator overload ``__add__``, the existing code can
 be modified, resulting in code similar to the following example:
@@ -58,7 +58,7 @@ is possible as well, e.g.:
             return NotImplemented
 
 The use of ``numpy`` subordinate operations like e.g.
-``numpy.add.reduce`` is fully supported:
+``numpy.add.reduce`` is supported:
 
 .. code:: python
 
