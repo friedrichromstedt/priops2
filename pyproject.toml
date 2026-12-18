@@ -5,6 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "priops2"
 version = "2.0.0b3"
+requires-python = ">= 3.12"
 authors = [
     {name = 'Friedrich Romstedt', email = 'friedrichromstedt@gmail.com'}
 ]
