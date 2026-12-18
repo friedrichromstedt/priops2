@@ -1,5 +1,6 @@
 # Developed since: August 2026
 
+from __future__ import annotations
 import unittest
 from priops2 import Priop, operandclass, Binary
 

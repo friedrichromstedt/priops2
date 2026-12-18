@@ -1,5 +1,6 @@
 # Developed since: August 2026
 
+from __future__ import annotations
 from collections.abc import Callable
 import numpy
 from .core import Operator, numpy_suppression, venturesession
