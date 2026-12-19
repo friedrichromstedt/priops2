@@ -122,4 +122,16 @@ through 3.15.  (N.B. that there is no ``setuptools-77.0.0``.)
 When using ``priops2`` together with ``numpy``, *any* ``numpy``
 released for Python 3.12+ is sufficient; there is no further
 requirement aside of the implicit dependency arising from the Python
-3.12+ compatibility specification.
+3.12+ compatibility specification.  The tested combinations are:
+
+======= ====== ====== ===== ===== ===== ===== ===== =====
+Python  1.26.0 1.26.4 2.0.2 2.1.3 2.2.6 2.3.5 2.4.6 2.5.5
+======= ====== ====== ===== ===== ===== ===== ===== =====
+3.12.10 ok     ok     ok    ok    ok    ok    ok    ok
+3.13.17                     ok    ok
+3.14.11                                 ok    ok
+3.15.3                                              ok
+======= ====== ====== ===== ===== ===== ===== ===== =====
+
+Here, all latest patch versions of numpy 1.26 and 2.x (as of this
+writing) are covered.
