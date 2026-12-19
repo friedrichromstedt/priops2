@@ -99,3 +99,27 @@ GitHub: https://github.com/friedrichromstedt/priops2.  The
 documentation is licensed by CC-BY 4.0, the code is provided under
 the MIT license.  The author is Friedrich Romstedt
 <friedrichromstedt@gmail.com>.
+
+All Python language features used by ``priops2`` are available since
+Python 3.11.  Notice however that its dependency ``flopa`` requires
+Python 3.12+, so in effect ``priops2`` will not run on Python
+versions prior to 3.12.
+
+Installation of ``priops2`` *from source* has been tested with the
+following versions of ``pip``:
+
+*   For Python 3.12: ``pip-25.3``;
+*   for Python 3.13: ``pip-24.1``;
+*   for Python 3.14: ``pip-25.2``;
+*   for Python 3.15: ``pip-26.2``.
+
+Later compatible versions of ``pip`` can of course be used.
+
+``priops2`` uses ``setuptools>=77``: Installation from source using
+``setuptools-77.0.1`` has been tested on all Python versions 3.12
+through 3.15.  (N.B. that there is no ``setuptools-77.0.0``.)
+
+When using ``priops2`` together with ``numpy``, *any* ``numpy``
+released for Python 3.12+ is sufficient; there is no further
+requirement aside of the implicit dependency arising from the Python
+3.12+ compatibility specification.
