@@ -139,5 +139,6 @@ supporting Python 3.12.  For each ``numpy`` version covered,
 ``priops2`` was tested with it for Python 3.12.10 and the latest
 Python version supported by the respective ``numpy``. [#chatgpt]_
 
-.. [#chatgpt] The lookup of the relevant ``numpy`` versions and
-    their required Python versions was done mostly with ChatGTP.
+.. [#chatgpt] The lookup of the relevant Python and ``numpy``
+    versions as well as of the Python versions required for each
+    ``numpy`` release was done almost entirely by ChatGTP.
