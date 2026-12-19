@@ -134,4 +134,10 @@ Python  1.26.0 1.26.4 2.0.2 2.1.3 2.2.6 2.3.5 2.4.6 2.5.5
 ======= ====== ====== ===== ===== ===== ===== ===== =====
 
 Here, all latest patch versions of numpy 1.26 and 2.x (as of this
-writing) are covered.
+writing) are covered.  ``numpy-1.26`` is the first ``numpy`` version
+supporting Python 3.12.  For each ``numpy`` version covered,
+``priops2`` was tested with it for Python 3.12.10 and the latest
+Python version supported by the respective ``numpy``. [#chatgpt]_
+
+.. [#chatgpt] The lookup of the relevant ``numpy`` versions and
+    their required Python versions was done mostly with ChatGTP.
