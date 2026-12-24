@@ -108,7 +108,7 @@ versions prior to 3.12.
 Installation of ``priops2`` *from source* has been tested with the
 following versions of ``pip``:
 
-*   For Python 3.12: ``pip-25.3``;
+*   For Python 3.12: ``pip-23.3``;
 *   for Python 3.13: ``pip-24.1``;
 *   for Python 3.14: ``pip-25.2``;
 *   for Python 3.15: ``pip-26.2``.
