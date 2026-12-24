@@ -106,14 +106,15 @@ Python 3.12+, so in effect ``priops2`` will not run on Python
 versions prior to 3.12.
 
 Installation of ``priops2`` *from source* has been tested with the
-following versions of ``pip``:
+following versions of ``pip`` [#chatpgtpip]_:
 
 *   For Python 3.12: ``pip-23.3``;
 *   for Python 3.13: ``pip-24.1``;
 *   for Python 3.14: ``pip-25.2``;
 *   for Python 3.15: ``pip-26.2``.
 
-Later compatible versions of ``pip`` can of course be used.
+These are the earliest versions of ``pip`` supporting the resp.
+Python.  Later compatible versions of ``pip`` can be used.
 
 ``priops2`` uses ``setuptools>=77``: Installation from source using
 ``setuptools-77.0.1`` has been tested on all Python versions 3.12
@@ -137,8 +138,12 @@ Here, all latest patch versions of numpy 1.26 and 2.x (as of this
 writing) are covered.  ``numpy-1.26`` is the first ``numpy`` version
 supporting Python 3.12.  For each ``numpy`` version covered,
 ``priops2`` was tested with it for Python 3.12.10 and the latest
-Python version supported by the respective ``numpy``. [#chatgpt]_
+Python version supported by the respective ``numpy``.
+[#chatgptnumpy]_
 
-.. [#chatgpt] The lookup of the relevant Python and ``numpy``
+.. [#chatpgtpip] The lookup of the first ``pip`` revision applicable
+    to a certain Python version was performed by ChatGPT.
+
+.. [#chatgptnumpy] The lookup of the relevant Python and ``numpy``
     versions as well as of the Python versions required for each
     ``numpy`` release was done almost entirely by ChatGTP.
