@@ -1,4 +1,4 @@
-__version__ = '2.0.0b4'
+__version__ = '2.0.0b5'
 
 from .core import \
     Operator, Priop, \

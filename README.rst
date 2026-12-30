@@ -141,6 +141,8 @@ version covered, ``priops2`` was tested with it for Python 3.12.10
 and the latest Python version supported by the respective ``numpy``.
 [#chatgptnumpy]_
 
+-----
+
 .. [#chatpgtpip] The lookup of the first ``pip`` revision applicable
     to a certain Python version was performed by ChatGPT.
 

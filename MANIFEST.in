@@ -1,0 +1,3 @@
+include tests/*.sh
+include tests/suite/*.py
+include tests/casestudies/*.py
